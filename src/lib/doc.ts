@@ -7,7 +7,7 @@ export type LinkBlock = {
   title: string;
   url: string;
   note: string;
-  pinned: boolean;
+  bright: boolean;
   hidden: boolean;
   /** Epoch milliseconds, or null for "always". */
   from: number | null;
@@ -17,11 +17,14 @@ export type HeadingBlock = { id: string; type: "heading"; text: string; hidden: 
 export type TextBlock = { id: string; type: "text"; text: string; hidden: boolean };
 export type Block = LinkBlock | HeadingBlock | TextBlock;
 
+export const SHAPES = ["square", "soft", "pill"] as const;
+export type Shape = (typeof SHAPES)[number];
 export type Contact = { email: string; phone: string; org: string };
 export type Doc = {
   name: string;
   bio: string;
   theme: string;
+  shape: Shape;
   contact: Contact;
   published: boolean;
   blocks: Block[];
@@ -33,13 +36,16 @@ export class Invalid extends Error {
   field: string;
   constructor(field: string, message: string) {
     super(message);
+    this.name = "Invalid";
     this.field = field;
   }
 }
+/** By name, not instanceof: each route's bundle has its own copy of the class, and they share one Store. */
+export const isInvalid = (e: unknown): e is Invalid => e instanceof Error && e.name === "Invalid";
 
 const RESERVED = new Set(
   ("a about abuse account admin alrighty api app assets avatar blog contact dashboard edit editor explore favicon " +
-    "help home legal login logout me new null pages pricing privacy recover register robots root security settings " +
+    "help home icon legal login logout me new null og opengraph-image pages pricing privacy recover register robots root security settings " +
     "signin signup sitemap static stats status support terms undefined vcard www").split(" "),
 );
 
@@ -120,7 +126,7 @@ function parseBlock(raw: any, seen: Set<string>): Block {
     id, type: "link", url, hidden, from, until,
     title: text(raw.title, at("title"), LIMITS.title) || prettyUrl(url),
     note: text(raw.note, at("note"), LIMITS.note),
-    pinned: raw.pinned === true,
+    bright: raw.bright === true,
   };
 }
 
@@ -137,7 +143,8 @@ export function parseDoc(raw: any): Doc {
   return {
     name: text(raw.name, "name", LIMITS.name),
     bio: text(raw.bio, "bio", LIMITS.bio, true),
-    theme: /^[a-z0-9-]{1,24}$/.test(theme) ? theme : "default",
+    theme: /^[a-z0-9-]{1,24}$/.test(theme) ? theme : "till",
+    shape: SHAPES.includes(raw.shape) ? raw.shape : "soft",
     contact: { email, phone, org: text(raw.contact?.org, "contact.org", 80) },
     published: raw.published !== false,
     blocks: raw.blocks.map((b: unknown) => parseBlock(b, seen)),
@@ -145,7 +152,7 @@ export function parseDoc(raw: any): Doc {
 }
 
 export function emptyDoc(handle: string): Doc {
-  return { name: handle, bio: "", theme: "default", contact: { email: "", phone: "", org: "" }, published: true, blocks: [] };
+  return { name: handle, bio: "", theme: "till", shape: "soft", contact: { email: "", phone: "", org: "" }, published: true, blocks: [] };
 }
 
 export function isLive(block: Block, now: number): boolean {

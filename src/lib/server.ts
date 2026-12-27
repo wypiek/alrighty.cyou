@@ -1,13 +1,13 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { join } from "node:path";
-import { Invalid } from "./doc.ts";
+import { isInvalid } from "./doc.ts";
 import { Store, type User } from "./store.ts";
 
 const COOKIE = "alrighty";
 
 // Kept on globalThis so dev reloads don't open the database again.
-const shared = globalThis as unknown as { store?: Store; buckets?: Map<string, { n: number; reset: number }> };
+const shared = globalThis as unknown as { store?: Store; buckets?: Map<string, { n: number; reset: number }>; swept?: number };
 export const store = () => (shared.store ??= new Store(process.env.ALRIGHTY_DB ?? join(process.cwd(), "data", "alrighty.db")));
 
 export async function currentUser(): Promise<User | null> {
@@ -45,7 +45,10 @@ export function limit(req: Request, name: string, max: number, minutes: number) 
   const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
   const buckets = (shared.buckets ??= new Map());
   const now = Date.now();
-  if (buckets.size > 20_000) for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
+  if (now - (shared.swept ?? 0) > 60_000) {
+    shared.swept = now;
+    for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
+  }
   const key = `${name} ${ip}`;
   const bucket = buckets.get(key);
   if (!bucket || bucket.reset < now) buckets.set(key, { n: 1, reset: now + minutes * 60_000 });
@@ -63,7 +66,7 @@ export function route<C>(work: (req: Request, ctx: C) => Promise<Response | obje
       const out = await work(req, ctx);
       return out instanceof Response ? out : Response.json(out ?? { ok: true });
     } catch (e) {
-      if (e instanceof Invalid) return Response.json({ error: e.message, field: e.field }, { status: 422 });
+      if (isInvalid(e)) return Response.json({ error: e.message, field: e.field }, { status: 422 });
       if (e instanceof Refused) return Response.json({ error: e.message }, { status: e.status });
       console.error(e);
       return Response.json({ error: "Something broke on our side. Try again." }, { status: 500 });
