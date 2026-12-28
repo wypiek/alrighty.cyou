@@ -1,93 +1,116 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { Store } from "../src/lib/store.ts";
 
-const T0 = Date.parse("2026-01-10T12:00:00Z");
-function setup() {
-  const clock = { now: T0 };
-  return { clock, store: new Store(":memory:", () => clock.now) };
-}
-const link = { id: "shop", type: "link", title: "Shop", url: "https://example.com" };
+process.env.ALRIGHTY_DATA = mkdtempSync(join(tmpdir(), "alrighty-"));
+const s = await import("../src/server/store.ts");
+const { totpAt } = await import("../src/server/crypto.ts");
+const oops = (re: RegExp) => (e: Error) => e instanceof s.Oops && re.test(e.message);
+const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001", "hex");
+const who = (n: number) => ({ ip: "10.0.0." + n, agent: "Mozilla/5.0 (iPhone) Mobile" });
 
-test("sign up, sign in, and sessions that expire", async () => {
-  const { store, clock } = setup();
-  const { user } = await store.signup("Marta", "correct horse");
-  await assert.rejects(store.signup("marta", "another pass"), { field: "handle" });
-  await assert.rejects(store.login("marta", "wrong"), { field: "password" });
-  await assert.rejects(store.login("nobody", "wrong"), { field: "password" });
-  assert.deepEqual(await store.login("@Marta", "correct horse"), user);
-  const { token, expires } = store.openSession(user);
-  assert.deepEqual(store.userFor(token), user);
-  assert.equal(store.userFor("junk"), null);
-  clock.now = expires + 1;
-  assert.equal(store.userFor(token), null);
+const { user: ann, code } = await s.signup("Ann", "correct horse");
+const { user: bob } = await s.signup("bob", "battery staple");
+
+test("names are unique, checked and case-blind", async () => {
+  await assert.rejects(s.signup("ANN", "correct horse"), oops(/already/));
+  await assert.rejects(s.signup("dash", "correct horse"), oops(/reserved/));
+  await assert.rejects(s.signup("-x", "correct horse"), oops(/Start and end/));
+  await assert.rejects(s.signup("cat", "short"), oops(/8 characters/));
 });
-
-test("two signups racing for one handle: one wins", async () => {
-  const { store } = setup();
-  const done = await Promise.allSettled([store.signup("same", "password1"), store.signup("same", "password2")]);
-  assert.deepEqual(done.map((d) => d.status).sort(), ["fulfilled", "rejected"]);
+test("sign in, sessions and revoking", async () => {
+  await assert.rejects(s.login("ann", "nope nope"), oops(/don't match/));
+  await assert.rejects(s.login("nobody", "nope nope"), oops(/don't match/));
+  const { user } = await s.login("ANN", "correct horse");
+  const a = s.openSession(user, "a"), b = s.openSession(user, "b");
+  assert.equal(s.sessionUser(a)?.id, ann.id);
+  const other = s.sessionsOf(user, a).find((x) => !x.current)!;
+  s.revoke(bob, other.id);
+  assert.ok(s.sessionUser(b), "one account can't end another's session");
+  s.revoke(user, other.id);
+  assert.equal(s.sessionUser(b), null);
 });
-
-test("a recovery code works once and signs out other devices", async () => {
-  const { store } = setup();
-  const { user, recovery } = await store.signup("marta", "correct horse");
-  const { token } = store.openSession(user);
-  await assert.rejects(store.recover("marta", "nope", "new password"), { field: "code" });
-  await store.recover("marta", recovery.toUpperCase().replaceAll("-", " "), "new password");
-  assert.equal(store.userFor(token), null);
-  await store.login("marta", "new password");
-  await assert.rejects(store.recover("marta", recovery, "third password"), { field: "code" });
+test("two-step sign in and its one-use codes", async () => {
+  const { secret } = s.startTotp(bob);
+  assert.throws(() => s.enableTotp(bob, secret, "000000x"), oops(/isn't right/));
+  const codes = s.enableTotp(bob, secret, totpAt(secret, Math.floor(Date.now() / 30000)));
+  assert.equal((await s.login("bob", "battery staple")).needsCode, true);
+  await assert.rejects(s.login("bob", "battery staple", "123"), oops(/isn't right/));
+  assert.equal((await s.login("bob", "battery staple", codes[0])).needsCode, false);
+  await assert.rejects(s.login("bob", "battery staple", codes[0]), oops(/isn't right/));
+  s.disableTotp(bob);
 });
-
-test("a stale save never overwrites a newer one", async () => {
-  const { store } = setup();
-  const { user } = await store.signup("marta", "correct horse");
-  assert.equal(store.savePage(user.id, { name: "First", blocks: [] }, 1)!.version, 2);
-  assert.equal(store.savePage(user.id, { name: "Stale", blocks: [] }, 1), null);
-  assert.equal(store.page(user.id).doc.name, "First");
+test("the published TOTP example", () => assert.equal(totpAt("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 1), "287082"));
+test("recovery sets a new password, a new code and ends sessions", async () => {
+  const t = s.openSession(ann, "x");
+  await assert.rejects(s.recover("ann", "aaaa-bbbb", "new password"), oops(/don't match/));
+  const r = await s.recover("ann", code, "new password");
+  assert.notEqual(r.code, code);
+  assert.equal(s.sessionUser(t), null);
+  await s.login("ann", "new password");
 });
-
-test("unpublished pages are not served or counted", async () => {
-  const { store } = setup();
-  const { user } = await store.signup("marta", "correct horse");
-  store.savePage(user.id, { published: false, blocks: [] }, 1);
-  assert.equal(store.publicPage("marta"), null);
-  store.hit("marta", "view", "");
-  assert.equal(store.stats(user.id).days.at(-1)!.views, 0);
+test("aliases point at one page and block sign-ups", () => {
+  s.addAlias(ann, "annie");
+  assert.deepEqual([s.findPage("annie")?.user.id, s.findPage("annie")?.alias], [ann.id, true]);
+  assert.throws(() => s.addAlias(bob, "annie"), oops(/already/));
+  assert.throws(() => s.rename(bob, "annie"), oops(/already/));
+  for (const n of ["a1", "a2", "a3", "a4"]) s.addAlias(ann, n);
+  assert.throws(() => s.addAlias(ann, "a5"), oops(/5 extra/));
+  s.rename(ann, "annie");
+  assert.equal(s.findPage("annie")?.alias, false);
+  s.rename(s.userById(ann.id)!, "ann");
 });
-
-test("stats add up by day, link and referrer", async () => {
-  const { store, clock } = setup();
-  const { user } = await store.signup("marta", "correct horse");
-  store.savePage(user.id, { blocks: [link] }, 1);
-  store.hit("marta", "view", "https://www.instagram.com/x");
-  store.hit("marta", "click", "shop");
-  store.hit("marta", "click", "made-up");
-  clock.now += 86_400_000;
-  store.hit("marta", "view", "not a url");
-  const s = store.stats(user.id);
-  assert.equal(s.days.length, 30);
-  assert.deepEqual(s.days.slice(-2).map((d) => [d.views, d.clicks]), [[1, 1], [1, 0]]);
-  assert.deepEqual(s.links, { shop: 1 });
-  assert.deepEqual(s.referrers, [{ host: "instagram.com", n: 1 }]);
+test("uploads are judged by content, not by name", () => {
+  assert.throws(() => s.saveFile(ann, Buffer.from("<svg onload=alert(1)>aaaaaaa"), "a.png", "image"), oops(/won't work/));
+  assert.throws(() => s.saveFile(ann, PNG, "a.mp3", "audio"), oops(/won't work/));
+  assert.equal(s.saveFile(ann, PNG, "a.exe", "image").ext, "png");
 });
-
-test("avatars are checked by content, not by name", async () => {
-  const { store } = setup();
-  const { user } = await store.signup("marta", "correct horse");
-  assert.throws(() => store.setAvatar(user.id, Buffer.from("<svg onload=alert(1)>")), { field: "avatar" });
-  assert.ok(store.setAvatar(user.id, Uint8Array.from([0xff, 0xd8, 0xff, 0xe0])));
-  assert.equal(store.avatar("marta")!.type, "image/jpeg");
+test("a profile keeps only files that exist", () => {
+  const f = s.saveFile(ann, PNG, "me.png", "image");
+  const doc = s.saveDoc(ann, { name: "Ann", avatar: `/u/${f.id}.png`, banner: "/u/zzzzzzzzzz.png", links: [{ id: "one", platform: "github", value: "ann" }] });
+  assert.deepEqual([doc.avatar, doc.banner], [`/u/${f.id}.png`, ""]);
 });
-
-test("deleting an account removes everything", async () => {
-  const { store } = setup();
-  const { user } = await store.signup("marta", "correct horse");
-  const { token } = store.openSession(user);
-  await assert.rejects(store.deleteAccount(user, "wrong"));
-  await store.deleteAccount(user, "correct horse");
-  assert.equal(store.publicPage("marta"), null);
-  assert.equal(store.userFor(token), null);
-  assert.equal(store.isTaken("marta"), false);
+test("one visit per person per day, and bots don't count", () => {
+  assert.equal(s.hit(ann, { kind: "view", ref: "https://www.reddit.com/r/x", tz: "Europe/Warsaw", ...who(1) }), true);
+  assert.equal(s.hit(ann, { kind: "view", ...who(1) }), false);
+  assert.equal(s.hit(ann, { kind: "view", tz: "junk", country: "JP", ...who(2) }), true);
+  assert.equal(s.hit(ann, { kind: "view", ip: "1", agent: "Googlebot" }), false);
+  const fresh = s.userById(ann.id)!;
+  assert.equal(s.hit(fresh, { kind: "click", key: "one", ...who(1) }), true);
+  assert.equal(s.hit(fresh, { kind: "click", key: "made-up", ...who(1) }), false);
+  const st = s.stats(fresh, 7);
+  assert.deepEqual([st.views, st.clicks, st.days.length], [2, 1, 7]);
+  assert.deepEqual(st.countries.map((c) => c.key).sort(), ["Japan", "Poland"]);
+  assert.deepEqual(st.refs.map((c) => c.key).sort(), ["Direct", "reddit.com"]);
+  assert.equal(s.leaderboard()[0].handle, "ann");
+});
+test("templates carry the look and never the person", () => {
+  s.saveDoc(ann, { name: "Ann", location: "Oslo", bg: { color: "#ff0000" }, font: { family: "syne" }, links: [{ id: "one", platform: "github", value: "ann" }] });
+  const a = s.userById(ann.id)!;
+  const id = s.shareTemplate(a, "Red", ["Warm!", "red"], "public");
+  const t = s.templateById(id)!;
+  assert.deepEqual([t.doc.name, t.doc.location, t.doc.links.length, t.tags], ["", "", 0, ["warm", "red"]]);
+  s.saveDoc(bob, { name: "Bob" });
+  const doc = s.applyTemplate(s.userById(bob.id)!, id, ["background"]);
+  assert.deepEqual([doc.name, doc.bg.color, doc.font.family], ["Bob", "#ff0000", "commissioner"]);
+  s.applyTemplate(s.userById(bob.id)!, id, ["font"]);
+  assert.equal(s.templateById(id)!.uses, 1, "counted once per person");
+  assert.equal(s.templates("ann").length, 1);
+  s.editTemplate(a, id, "Red", [], "private");
+  assert.equal(s.templateById(id, bob), null);
+  assert.throws(() => s.applyTemplate(bob, id, ["font"]), oops(/gone/));
+});
+test("pastes belong to whoever wrote them", () => {
+  const p = s.savePaste(ann, null, "Hi", "text");
+  assert.throws(() => s.savePaste(bob, p.id, "x", "y"), oops(/gone/));
+  assert.equal(s.dropPaste(bob, p.id), 0);
+});
+test("deleting an account takes everything with it", () => {
+  const id = s.filesOf(ann)[0]?.id;
+  s.deleteUser(ann);
+  assert.equal(s.findPage("ann"), null);
+  assert.equal(s.findPage("a1"), null);
+  if (id) assert.equal(s.fileById(id), undefined);
 });

@@ -1,39 +1,38 @@
-import type { Metadata, Viewport } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { BioPage } from "@/components/BioPage";
-import { visibleBlocks } from "@/lib/doc";
-import { store } from "@/lib/server";
-import { themeOf } from "@/lib/themes";
+import { ProfileView } from "@/profile/ProfileView";
+import { docOf, earnedBadges, findPage } from "@/server/store";
 
-type Props = { params: Promise<{ handle: string }> };
-const load = cache((handle: string) => store().publicPage(handle));
-export const dynamic = "force-dynamic";
+type P = { params: Promise<{ handle: string }> };
+const find = cache((h: string) => findPage(decodeURIComponent(h)));
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = load((await params).handle);
-  if (!page) return { title: "Nothing here · alrighty", robots: { index: false } };
-  const title = page.doc.name || page.user.handle;
-  const description = page.doc.bio || `${title}'s links, all in one place.`;
-  const url = `/${page.user.handle}`;
-  return { title, description, alternates: { canonical: url }, openGraph: { title, description, url, type: "profile" }, twitter: { card: "summary_large_image" } };
-}
-export async function generateViewport({ params }: Props): Promise<Viewport> {
-  return { themeColor: themeOf(load((await params).handle)?.doc.theme ?? "").desk };
-}
-
-export default async function Page({ params }: Props) {
+export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { handle } = await params;
-  const tidy = decodeURIComponent(handle).replace(/^@/, "").toLowerCase();
-  if (tidy !== handle && /^[a-z0-9_-]+$/.test(tidy)) permanentRedirect(`/${tidy}`);
-  const page = load(handle);
-  if (!page) notFound();
-  const { doc, user, avatar } = page;
-  // Scheduled and hidden links, and the raw contact details, stay on the server.
-  return (
-    <main>
-      <BioPage handle={user.handle} name={doc.name} bio={doc.bio} theme={doc.theme} shape={doc.shape}
-        avatar={avatar && `/a/${user.handle}?v=${avatar}`} hasContact={!!(doc.contact.email || doc.contact.phone)} blocks={visibleBlocks(doc, Date.now())} />
-    </main>
-  );
+  const hit = find(handle);
+  if (!hit) return { title: "Nobody here | alrighty.cyou" };
+  const { user } = hit, doc = docOf(user), m = doc.meta;
+  const title = m.title || `${doc.name || user.handle} (@${user.handle})`;
+  const description = m.description || doc.bio.lines.filter(Boolean).join(" ").slice(0, 180) || `${doc.name || user.handle}’s links, all in one place.`;
+  const image = { url: `/api/card/${user.handle}?v=${user.updated}`, width: 1200, height: 630 };
+  return {
+    title, description,
+    icons: m.favicon ? { icon: m.favicon } : undefined,
+    robots: m.index ? undefined : { index: false },
+    alternates: { canonical: "/" + user.handle },
+    openGraph: { title, description, url: "/" + user.handle, siteName: "alrighty.cyou", type: "profile", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+  };
+}
+export async function generateViewport({ params }: P) {
+  const hit = find((await params).handle);
+  return { themeColor: hit ? docOf(hit.user).meta.color : "#1d4ed8" };
+}
+
+export default async function Page({ params }: P) {
+  const hit = find((await params).handle);
+  if (!hit) notFound();
+  if (hit.alias) redirect("/" + hit.user.handle);
+  const u = hit.user;
+  return <ProfileView mode="live" doc={docOf(u)} info={{ handle: u.handle, uid: u.id, created: u.created, views: u.views, badges: earnedBadges(u) }} />;
 }
