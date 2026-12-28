@@ -24,8 +24,8 @@ export function Text({ label, value, set, max, hint, note, area, type }: { label
 export const Toggle = ({ label, note, on, set }: { label: string; note?: string; on: boolean; set: (v: boolean) => void }) => (
   <label className="row">
     <input type="checkbox" role="switch" className="sr-only" checked={on} onChange={(e) => set(e.target.checked)} aria-label={label} />
-    <span className="btn" aria-hidden>{on ? "On" : "Off"}</span>
     <span>{label}{note && <small>{note}</small>}</span>
+    <span className="btn" aria-hidden>{on ? "On" : "Off"}</span>
   </label>
 );
 export const Range = ({ label, value, set, min = 0, max = 100, step = 1, unit = "" }: { label: string; value: number; set: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) => (
@@ -40,9 +40,9 @@ export function Color({ label, value, set, clear }: { label: string; value: stri
   return (
     <div className="clr">
       <span>{label}</span>
-      <div>
+      <div className="in">
         <label className="swatch" style={{ "--c": value || "transparent" } as CSSProperties}><input type="color" value={value || "#ffffff"} onChange={(e) => set(e.target.value)} aria-label={label} /></label>
-        <input className="in" value={text} placeholder="Automatic" spellCheck={false} aria-label={`${label}, hex code`} maxLength={7}
+        <input value={text} placeholder="Automatic" spellCheck={false} aria-label={`${label}, hex code`} maxLength={7}
           onChange={(e) => { const v = e.target.value; setText(v); const h = v.startsWith("#") ? v : "#" + v; if (/^#[0-9a-f]{6}$/i.test(h)) set(h.toLowerCase()); else if (!v && clear) set(""); }}
           onBlur={() => setText(value)} />
       </div>

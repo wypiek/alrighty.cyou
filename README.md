@@ -55,6 +55,9 @@ src/server/         accounts, files, stats, live widgets and the API
 public/icons/       one single-colour SVG for each site
 ```
 
+Presets are in `src/lib/presets.ts`. One is just a set of values for these settings, and the first is what new
+pages start with.
+
 To add a setting, put it in `doc.ts`, use it in `src/profile`, and give it a control in
 `src/dash/Editor.tsx`. Pages saved before it existed pick up the default.
 
@@ -63,7 +66,10 @@ To add a setting, put it in `doc.ts`, use it in `src/profile`, and give it a con
 Everything you press is a key: a cap on a fixed plate that changes colour under the pointer and goes
 flush when pressed. A key that is down is a key that is on. Text goes in sockets, the well a key would
 sit in. The colours and both shapes are at the top of `src/app/globals.css` (`.btn`, `.keys`, `.in`).
-New pages start in the same style, and people can change all of it.
+People’s own pages can look like anything.
+
+The site icon is `src/app/icon.svg`, with PNG and ICO copies next to it and in `public/`. `src/site/Mark.tsx` draws it
+inside pages. The link under every profile uses it in one colour, white or dark to suit the background (`src/profile/tone.ts`).
 
 ## Checks
 

@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ct from "countries-and-timezones";
-import { applyPieces, assetsIn, emptyDoc, handleProblem, lookOf, parseDoc, type Doc, type Piece } from "../lib/doc.ts";
+import { applyPieces, assetsIn, handleProblem, lookOf, parseDoc, type Doc, type Piece } from "../lib/doc.ts";
+import { newDoc } from "../lib/presets.ts";
 import { checkSecret, hashSecret, phrase, sha, shortId, token, totpOk, totpSecret } from "./crypto.ts";
 import { DATA, db } from "./db.ts";
 import { LIMITS, sniff, type Slot } from "./media.ts";
@@ -62,7 +63,7 @@ export async function signup(handleRaw: string, password: string) {
   const [p, r] = await Promise.all([hashSecret(password), hashSecret(code)]);
   must(handleState(handle)); // hashing took a moment, so look again
   const now = Date.now();
-  db().run("INSERT INTO users (handle, password, recovery, created, doc, updated) VALUES (?,?,?,?,?,?)", handle, p, r, now, JSON.stringify(emptyDoc(handleRaw.trim())), now);
+  db().run("INSERT INTO users (handle, password, recovery, created, doc, updated) VALUES (?,?,?,?,?,?)", handle, p, r, now, JSON.stringify(newDoc(handleRaw.trim())), now);
   return { user: userByHandle(handle)!, code };
 }
 export async function login(handle: string, password: string, code?: string) {

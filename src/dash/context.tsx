@@ -9,6 +9,8 @@ type Page = {
   doc: Doc; info: Info; dirty: boolean; saving: boolean;
   /** Changes one section, or a top-level field. */
   set: <K extends keyof Doc>(key: K, value: Doc[K] | Partial<Doc[K]>) => void;
+  /** Changes several sections at once. */
+  change: (fn: (doc: Doc) => Doc) => void;
   replace: (doc: Doc) => void; save: () => Promise<void>; undo: () => void;
   say: (title: string, description?: string) => void;
   attempt: (fn: () => Promise<unknown>) => Promise<boolean>;
@@ -70,7 +72,7 @@ export function Provider({ doc: first, info, children }: { doc: Doc; info: Info;
   }, [dirty, save]);
 
   const value = useMemo<Page>(() => ({
-    doc, info, dirty, saving, set, save, say, attempt, undo: () => setDoc(saved), replace: (d) => { setSaved(d); setDoc(d); },
+    doc, info, dirty, saving, set, change: setDoc, save, say, attempt, undo: () => setDoc(saved), replace: (d) => { setSaved(d); setDoc(d); },
   }), [doc, info, dirty, saving, saved, set, save, say, attempt]);
   return <Ctx.Provider value={value}>{children}<div role="status">{toast && <div className="toast"><b>{toast.title}</b>{toast.more && <span>{toast.more}</span>}</div>}</div></Ctx.Provider>;
 }

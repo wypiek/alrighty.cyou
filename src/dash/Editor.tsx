@@ -1,15 +1,19 @@
 "use client";
 
-import { Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { Plus, RotateCcw, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BADGE_ART, BadgeIcon, BADGES } from "@/components/badge-icon";
 import { BG_EFFECTS, BORDER_FX, CLICK_EFFECTS, CURSOR_EFFECTS, ENTER_ICONS, ENTRANCES, FONTS, JOINED, NAME_EFFECTS, newId, Link as LinkSchema, Widget as WidgetSchema, Track as TrackSchema, Project as ProjectSchema, Custom as CustomSchema, type LinkT, type WidgetT } from "@/lib/doc";
 import { linkUrl, platform, PLATFORMS } from "@/lib/platforms";
+import type { Doc } from "@/lib/doc";
+import { applyPreset, PRESETS, presetOf } from "@/lib/presets";
 import { Name } from "@/profile/Name";
 import { Preview } from "@/profile/Preview";
+import { wantsWhite } from "@/profile/tone";
 import { fontStack, rank } from "@/profile/ProfileView";
 import { Glyph, WIDGET_INFO } from "@/profile/Widgets";
 import { Keys } from "@/site/Keys";
+import { Shot } from "@/site/Shot";
 import { usePage } from "./context";
 import { useCropper } from "./Cropper";
 import { SECTIONS, type Section } from "./sections";
@@ -26,12 +30,13 @@ export function Editor({ section }: { section: Section }) {
   const Body = PANELS[section];
   return (
     <div className="edit" data-view={view}>
-      <div className="edit-swap"><Keys small quiet label="View" value={view} set={setView} options={[["edit", "Edit"], ["preview", "Preview"]]} /></div>
-      <div className="edit-form"><h1 className="sr-only">{SECTIONS[section]}</h1><Body /></div>
+      <div className="edit-swap"><Keys tray quiet label="View" value={view} set={setView} options={[["edit", "Edit"], ["preview", "Preview"]]} /></div>
+      <div className="edit-form"><h1 className="big">{SECTIONS[section]}</h1><Body /></div>
       <aside className="edit-view" data-phone={phone || undefined} aria-label="Preview">
         <div className="edit-tools">
-          <Keys small quiet label="Preview size" value={phone ? "phone" : "wide"} set={(v) => setPhone(v === "phone")} options={[["wide", "Wide"], ["phone", "Phone"]]} />
-          <button className="btn" data-small onClick={() => setTake((t) => t + 1)}>Play again</button>
+          <span>alrighty.cyou/<b>{info.handle}</b></span>
+          <Keys tray quiet label="Preview size" value={phone ? "phone" : "wide"} set={(v) => setPhone(v === "phone")} options={[["wide", "Wide"], ["phone", "Phone"]]} />
+          <button className="icon-btn" aria-label="Play the entrance again" title="Play the entrance again" onClick={() => setTake((t) => t + 1)}><RotateCcw size={18} strokeWidth={2.4} /></button>
         </div>
         <div className="slab"><Preview key={take} doc={doc} info={info} /></div>
       </aside>
@@ -106,7 +111,7 @@ function Links() {
               <div className="card-row" data-off={l.hidden || undefined}>
                 <div className="card-line">
                   {grip}
-                  {l.icon ? <img src={l.icon} alt="" width={20} height={20} /> : <Glyph id={p.id} size={20} />}
+                  <span className="card-icon">{l.icon ? <img src={l.icon} alt="" width={20} height={20} /> : <Glyph id={p.id} size={20} />}</span>
                   <input className="in" aria-label={p.label} value={l.value} placeholder={p.hint} onChange={(e) => put(l.id, { value: e.target.value })} spellCheck={false} autoCapitalize="none" autoFocus={open === l.id && !l.value} />
                   <button className="icon-btn" aria-label={l.hidden ? "Show" : "Hide"} onClick={() => put(l.id, { hidden: !l.hidden })}>{l.hidden ? <EyeOff size={16} /> : <Eye size={16} />}</button>
                   <button className="icon-btn" aria-label={`Options for ${p.label}`} aria-expanded={open === l.id} onClick={() => setOpen(open === l.id ? null : l.id)}><ChevronDown size={17} /></button>
@@ -133,7 +138,7 @@ function Links() {
         <input className="in" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${PLATFORMS.length} sites`} aria-label="Search sites" />
         {!found.length && <p className="grp-note">No match. Use <button className="underline" onClick={() => add("custom")}>a custom link</button> and give it your own icon.</p>}
         {groups.map((g) => (
-          <div key={g} className="plats"><h3>{g}</h3>{found.filter((p) => p.group === g).map((p) => <button key={p.id} className="btn" data-small onClick={() => add(p.id)}><Glyph id={p.id} size={18} />{p.label}</button>)}</div>
+          <div key={g} className="plats"><h3>{g}</h3>{found.filter((p) => p.group === g).map((p) => <button key={p.id} onClick={() => add(p.id)}><Glyph id={p.id} size={18} />{p.label}</button>)}</div>
         ))}
       </Group>
     </>
@@ -170,7 +175,7 @@ function Widgets() {
         </Sortable>
       </Group>
       {doc.widgets.length < 12 && (
-        <Group title="Add a widget"><div className="plats">{Object.entries(WIDGET_INFO).map(([t, i]) => <button key={t} className="btn" data-small onClick={() => set("widgets", [...doc.widgets, WidgetSchema.parse({ id: newId(), type: t, value: t === "clock" ? zone : "" })])}>{i.icon && <Glyph id={i.icon} size={18} />}{i.label}</button>)}</div></Group>
+        <Group title="Add a widget"><div className="plats">{Object.entries(WIDGET_INFO).map(([t, i]) => <button key={t} onClick={() => set("widgets", [...doc.widgets, WidgetSchema.parse({ id: newId(), type: t, value: t === "clock" ? zone : "" })])}>{i.icon && <Glyph id={i.icon} size={18} />}{i.label}</button>)}</div></Group>
       )}
     </>
   );
@@ -217,7 +222,7 @@ function Badges() {
       <Group title="Your badges" note={mine.length ? undefined : "You don’t have any yet. Make your own below."}>
         <Sortable items={mine} set={(v) => set("badges", { order: v.map((x) => x.id) })} label={(x) => BADGES[x.id]?.name ?? "badge"}>
           {(x, grip) => {
-            const c = b.custom.find((y) => y.id === x.id), info = BADGES[x.id], color = c?.color ?? b.colors[x.id] ?? info.color, off = b.hidden.includes(x.id);
+            const c = b.custom.find((y) => y.id === x.id), info = BADGES[x.id], color = c?.color ?? b.colors[x.id] ?? (wantsWhite(doc.color.text) ? info.color : info.light), off = b.hidden.includes(x.id);
             return (
               <div className="card-row" data-off={off || undefined}>
                 <div className="card-line">
@@ -257,6 +262,23 @@ const WIRE: Record<string, ReactNode> = {
   banner: <><i style={{ inset: "10% 14%" }} /><b style={{ left: "17%", right: "17%", top: "15%", height: "28%", opacity: 0.5 }} /><b style={{ left: "21%", top: "33%", width: "12%", aspectRatio: 1, borderRadius: 99 }} /><b style={{ left: "21%", right: "56%", top: "66%", height: 4 }} /><b style={{ left: "52%", right: "19%", top: "56%", height: "24%", opacity: 0.5 }} /></>,
   folio: <><i style={{ left: "14%", right: "57%", top: "12%", bottom: "30%" }} /><i style={{ left: "14%", right: "57%", top: "74%", bottom: "12%" }} /><i style={{ left: "46%", right: "14%", top: "12%", bottom: "62%" }} /><i style={{ left: "46%", right: "14%", top: "42%", bottom: "12%" }} /></>,
 };
+function Presets() {
+  const { doc, info, change } = usePage();
+  const [before, setBefore] = useState<Doc | null>(null);
+  const on = presetOf(doc);
+  const back = () => { if (before) change(() => before); setBefore(null); };
+  return (
+    <Group title="Start from a look" note="A preset only changes how your page looks. Everything you’ve written or uploaded stays, and you can change any setting afterwards." action={before && <button className="btn" data-small onClick={back}>Put mine back</button>}>
+      <ul className="presets">{PRESETS.map((p) => (
+        <li key={p.id} data-on={p === on || undefined}>
+          <span className="tpl-shot"><Shot doc={applyPreset(doc, p)} handle={info.handle} /></span>
+          <button aria-pressed={p === on} onClick={() => { if (p === on) return; setBefore((b) => b ?? doc); change((d) => applyPreset(d, p)); }}>{p.name}</button>
+        </li>
+      ))}</ul>
+    </Group>
+  );
+}
+
 function Layout() {
   const { doc, set } = usePage();
   const l = doc.layout, put = (v: Partial<typeof l>) => set("layout", v), f = doc.folio;
@@ -457,5 +479,6 @@ function PreviewPanel() {
 }
 
 const PANELS: Record<Section, () => ReactNode> = {
+  presets: Presets,
   profile: Profile, links: Links, widgets: Widgets, music: MusicPanel, badges: Badges, layout: Layout, background: Background, card: CardPanel, type: TypePanel, effects: Effects, enter: EnterPanel, preview: PreviewPanel,
 };

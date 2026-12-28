@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Mark } from "./Mark";
 
 export const Brand = () => <Link href="/" className="btn brand" data-main aria-label="alrighty, front page">alrighty</Link>;
 
@@ -16,7 +17,7 @@ export function Site({ signedIn, nav, children }: { signedIn?: boolean; nav?: Re
         </nav>
       </header>
       {children}
-      <footer className="site-foot"><span>alrighty.cyou</span><nav><Link className="link" href="/templates">Templates</Link><Link className="link" href="/leaderboard">Leaderboard</Link><Link className="link" href="/privacy">Privacy</Link></nav></footer>
+      <footer className="site-foot"><span className="flex items-center gap-2"><Mark size={22} />alrighty.cyou</span><nav><Link className="link" href="/templates">Templates</Link><Link className="link" href="/leaderboard">Leaderboard</Link><Link className="link" href="/privacy">Privacy</Link></nav></footer>
     </div>
   );
 }

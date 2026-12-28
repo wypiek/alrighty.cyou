@@ -28,18 +28,18 @@ const G: Record<string, [string, string]> = {
 };
 export const BADGE_ART = ["star", "heart", "bolt", "crown", "gem", "moon", "leaf", "code", "note", "game", "brush", "paw", "check", "skull"];
 
-export type BadgeInfo = { name: string; how: string; color: string };
+export type BadgeInfo = { name: string; how: string; color: string; light: string };
 export const BADGES: Record<string, BadgeInfo> = {
-  staff: { name: "Staff", how: "Runs this site", color: "#0a57c9" },
-  early: { name: "Early", how: "One of the first 1,000 accounts", color: "#b34a00" },
-  year: { name: "One year", how: "Has been here for a year", color: "#b3246b" },
-  hundred: { name: "Seen", how: "100 profile views", color: "#1e6b4a" },
-  tenk: { name: "Popular", how: "10,000 profile views", color: "#c23a14" },
-  million: { name: "One million", how: "1,000,000 profile views", color: "#7a5c00" },
-  maker: { name: "Template maker", how: "Someone used a template you shared", color: "#5b3fb8" },
-  host: { name: "Uploader", how: "Hosts 10 or more files", color: "#1f6391" },
-  locked: { name: "Locked down", how: "Two-step sign-in is on", color: "#2f6b1f" },
-  winter: { name: "Winter", how: "Had visitors in December", color: "#3b6276" },
+  staff: { name: "Staff", how: "Runs this site", color: "#0a57c9", light: "#7ab8ff" },
+  early: { name: "Early", how: "One of the first 1,000 accounts", color: "#b34a00", light: "#ffb35c" },
+  year: { name: "One year", how: "Has been here for a year", color: "#b3246b", light: "#ff9ec4" },
+  hundred: { name: "Seen", how: "100 profile views", color: "#1e6b4a", light: "#8fe0c2" },
+  tenk: { name: "Popular", how: "10,000 profile views", color: "#c23a14", light: "#ff7a59" },
+  million: { name: "One million", how: "1,000,000 profile views", color: "#7a5c00", light: "#ffd75e" },
+  maker: { name: "Template maker", how: "Someone used a template you shared", color: "#5b3fb8", light: "#b7a2ff" },
+  host: { name: "Uploader", how: "Hosts 10 or more files", color: "#1f6391", light: "#86c9f7" },
+  locked: { name: "Locked down", how: "Two-step sign-in is on", color: "#2f6b1f", light: "#9be08a" },
+  winter: { name: "Winter", how: "Had visitors in December", color: "#3b6276", light: "#cfe8ff" },
 };
 
 export function BadgeIcon({ name, size = 20 }: { name: string; size?: number }) {

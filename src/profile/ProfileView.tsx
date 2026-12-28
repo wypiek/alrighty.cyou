@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { BadgeIcon, BADGES } from "@/components/badge-icon";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
+import { Mark } from "@/site/Mark";
+import { bottomOf, floor, wantsWhite } from "./tone";
 import type { Doc, LinkT } from "@/lib/doc";
 import { iconColor, linkUrl, platform, safeUrl } from "@/lib/platforms";
 import { CANVAS_EFFECTS, startBackground } from "./fx/background";
@@ -77,6 +79,7 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
       <main key={`${open}-${doc.enter.entrance}`} className="pf-main" data-entrance={open ? doc.enter.entrance : undefined} inert={!open || undefined}>
         <Body {...parts} />
       </main>
+      {open && <Made bg={doc.bg} away={mode !== "live"} />}
       {audio.track && <audio {...audio.bind} />}
       <div className="pf-corner">
         {audio.track && doc.audio.volumeButton && <Volume audio={audio} />}
@@ -89,10 +92,33 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
   );
 }
 
-function inkOn(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2);
-  // The luminance at which black and white lettering read equally well.
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14191a" : "#ffffff";
+const inkOn = (hex: string) => (wantsWhite(hex) ? "#ffffff" : "#14191a");
+
+/** The small link home under every page, white or dark to suit whatever is behind it. */
+function Made({ bg, away }: { bg: Doc["bg"]; away: boolean }) {
+  const [seen, setSeen] = useState<{ media: string; rgb: [number, number, number] | null } | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!bg.media) return;
+    const read = (el: HTMLImageElement | HTMLVideoElement) => () => setSeen({ media: bg.media, rgb: bottomOf(el) });
+    const video = ref.current?.closest(".pf")?.querySelector<HTMLVideoElement>(".pf-media video");
+    if (video) {
+      const go = read(video);
+      if (video.readyState >= 2) return go();
+      video.addEventListener("loadeddata", go, { once: true });
+      return () => video.removeEventListener("loadeddata", go);
+    }
+    const img = new Image();
+    img.onload = read(img);
+    img.src = bg.media;
+    return () => { img.onload = null; };
+  }, [bg.media]);
+  const white = bg.media && seen?.media !== bg.media ? true : wantsWhite(floor(bg, bg.media ? seen?.rgb : null));
+  return (
+    <footer ref={ref} className="pf-made" data-white={white || undefined} data-media={bg.media ? "" : undefined}>
+      <a href="https://alrighty.cyou" target={away ? "_blank" : undefined} rel={away ? "noopener" : undefined}><Mark mono size={18} />alrighty.cyou</a>
+    </footer>
+  );
 }
 
 function useTitle(doc: Doc, handle: string, on: boolean) {
@@ -269,7 +295,7 @@ function Ava({ doc, info, presence }: Parts) {
 function Badges({ doc, info }: Parts) {
   const b = doc.badges;
   const all = [
-    ...info.badges.map((id) => ({ id, name: BADGES[id].name, how: BADGES[id].how, color: b.colors[id] ?? BADGES[id].color, icon: id, image: "" })),
+    ...info.badges.map((id) => ({ id, name: BADGES[id].name, how: BADGES[id].how, color: b.colors[id] ?? (wantsWhite(doc.color.text) ? BADGES[id].color : BADGES[id].light), icon: id, image: "" })),
     ...b.custom.map((c) => ({ id: c.id, name: c.name || "Badge", how: "", color: c.color, icon: c.icon, image: c.image })),
   ].filter((x) => !b.hidden.includes(x.id)).sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
   if (!b.show || !all.length) return null;
