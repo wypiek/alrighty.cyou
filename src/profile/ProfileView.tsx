@@ -300,23 +300,22 @@ function Badges({ doc, info }: Parts) {
   ].filter((x) => !b.hidden.includes(x.id)).sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
   if (!b.show || !all.length) return null;
   return (
-    <span className="pf-badges">
+    <div className="pf-badges">
       {all.map((x) => (
         <span key={x.id} className="pf-badge" tabIndex={0} data-tip={x.how ? `${x.name}: ${x.how}` : x.name} aria-label={x.name} style={{ color: b.mono ? b.color : x.color }}>
           {x.image ? <img src={x.image} alt="" /> : <BadgeIcon name={x.icon} size={20} />}
         </span>
       ))}
-    </span>
+    </div>
   );
 }
 export const rank = (order: string[], id: string) => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
 
-function Head(p: Parts) {
-  const { doc, info } = p;
+function Head({ doc, info }: Parts) {
   const under = [doc.pronouns, doc.occupation].filter(Boolean);
   return (
     <header className="pf-head">
-      <div className="pf-nameline"><Name as="h1" text={doc.name || info.handle} fx={doc.nameFx} /><Badges {...p} /></div>
+      <Name as="h1" text={doc.name || info.handle} fx={doc.nameFx} />
       {doc.nameFx.at && <span className="pf-at">@{info.handle}</span>}
       {under.length > 0 && <p className="pf-under">{under.map((u, i) => <span key={i}>{u}</span>)}</p>}
     </header>
@@ -397,7 +396,7 @@ function CardLayout(p: Parts) {
   return (
     <Panel doc={p.doc} className="pf-card">
       <Banner {...p} />
-      <div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>
+      <div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>
     </Panel>
   );
 }
@@ -410,7 +409,7 @@ function TabsLayout(p: Parts) {
     <>
       <Panel doc={p.doc} className="pf-tabs">
         <div className="pf-stack">
-          <div className="pf-side"><Ava {...p} /><div><Head {...p} /><Bio {...p} /></div></div>
+          <div className="pf-side"><Ava {...p} /><div><Head {...p} /><Bio {...p} /><Badges {...p} /></div></div>
           {has && (
             <div className="pf-tablist" role="tablist" data-at={at}>
               {(["links", "widgets"] as const).map((t) => <button key={t} role="tab" aria-selected={at === t} onClick={() => setTab(t)}>{t === "links" ? "Links" : "More"}</button>)}
@@ -425,7 +424,7 @@ function TabsLayout(p: Parts) {
   );
 }
 function BareLayout(p: Parts) {
-  return <div className="pf-bare pf-in"><Ava {...p} /><Head {...p} /><Bio {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>;
+  return <div className="pf-bare pf-in"><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>;
 }
 function BannerLayout(p: Parts) {
   return (
@@ -435,7 +434,7 @@ function BannerLayout(p: Parts) {
         <div className="pf-lead"><Ava {...p} /><Facts {...p} /></div>
         <Head {...p} />
         <div className="pf-cols" data-two={p.doc.widgets.length ? "" : undefined}>
-          <div className="pf-stack"><Bio {...p} /><Links {...p} /><Player {...p} /></div>
+          <div className="pf-stack"><Bio {...p} /><Badges {...p} /><Links {...p} /><Player {...p} /></div>
           <Widgets {...p} />
         </div>
       </div>
@@ -448,7 +447,7 @@ function FolioLayout(p: Parts) {
   return (
     <div className="pf-folio">
       <div>
-        <Panel doc={p.doc}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
+        <Panel doc={p.doc}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
         {f.skills.filter(Boolean).length > 0 && <Panel doc={p.doc}><div className="pf-stack"><h2>Skills</h2><ul className="pf-skills">{f.skills.filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}</ul></div></Panel>}
       </div>
       <div>
