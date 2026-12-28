@@ -25,6 +25,41 @@ somewhere with a disk that lasts** (a VPS, Fly.io or Railway with a volume). On 
 serverless hosts the folder is thrown away and everyone's pages go with it. Back that folder up and you've
 backed up the site. Run one copy of the server, behind a proxy that handles HTTPS.
 
+### With Docker and Caddy
+
+```sh
+docker compose up -d --build
+```
+
+The site listens on `127.0.0.1:31738`, so only the machine itself can reach it. Point Caddy at it:
+
+```
+alrighty.cyou {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:31738 {
+		header_up -Cf-Connecting-Ip
+		header_up -Cf-Ipcountry
+		header_up -X-Vercel-Ip-Country
+	}
+}
+
+www.alrighty.cyou {
+	redir https://alrighty.cyou{uri} permanent
+}
+```
+
+The `header_up` lines stop visitors making up an address to get round the sign-in limits. Behind Cloudflare's
+proxy, take them out. Settings go in a `.env` file next to `compose.yaml`. To update, `git pull` and run the
+command again.
+
+Accounts and uploads are in the `data` volume, which `docker compose down -v` deletes. To back it up:
+
+```sh
+docker compose stop
+docker compose run --rm --no-deps -T web tar czf - -C /data . > backup.tgz
+docker compose start
+```
+
 ## Settings
 
 All optional, set as environment variables.

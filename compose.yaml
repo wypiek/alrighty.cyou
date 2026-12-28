@@ -1,0 +1,21 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        ALRIGHTY_URL: ${ALRIGHTY_URL:-https://alrighty.cyou}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:31738:31738"
+    environment:
+      ALRIGHTY_URL: ${ALRIGHTY_URL:-https://alrighty.cyou}
+      ALRIGHTY_STAFF: ${ALRIGHTY_STAFF:-}
+      ALRIGHTY_QUOTA_MB: ${ALRIGHTY_QUOTA_MB:-1024}
+      LASTFM_API_KEY: ${LASTFM_API_KEY:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - data:/data
+
+volumes:
+  data:
