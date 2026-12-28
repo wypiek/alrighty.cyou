@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { user } = hit, doc = docOf(user), m = doc.meta;
   const title = m.title || `${doc.name || user.handle} (@${user.handle})`;
   const description = m.description || doc.bio.lines.filter(Boolean).join(" ").slice(0, 180) || `${doc.name || user.handle}’s links, all in one place.`;
-  const image = { url: `/api/card/${user.handle}?v=${user.updated}`, width: 1200, height: 630 };
+  const image = { url: `/api/card/${user.handle}?v=${user.updated}-2`, width: 1200, height: 630 };
   return {
     title, description,
     icons: m.favicon ? { icon: m.favicon } : undefined,

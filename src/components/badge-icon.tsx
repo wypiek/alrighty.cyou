@@ -49,8 +49,11 @@ const SITE: Record<SiteBadge, BadgeInfo> = {
 };
 export const BADGES: Record<string, BadgeInfo> = SITE;
 
+/** The two layers of a badge, for places that can't use the component. */
+export const badgeArt = (name: string) => G[name] ?? G.star;
+
 export function BadgeIcon({ name, size = 20 }: { name: string; size?: number }) {
-  const [soft, solid] = G[name] ?? G.star;
+  const [soft, solid] = badgeArt(name);
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" fillRule="evenodd" aria-hidden>
       <path d={soft} opacity=".34" />

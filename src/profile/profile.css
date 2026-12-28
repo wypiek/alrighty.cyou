@@ -169,16 +169,16 @@
 .pf-count > div span { display: flex; flex-direction: column; font-size: .8em; opacity: .95; } .pf-count b { font-size: 2em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .pf-note p { white-space: pre-line; opacity: .88; }
 
-.pf-player { display: flex; align-items: center; gap: 13px; width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: var(--btn-r); background: var(--wbg); color: var(--wt); text-align: left; }
+.pf-player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1px 13px; width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: var(--btn-r); background: var(--wbg); color: var(--wt); text-align: left; }
 .pf-slim .pf-player { padding: 0; background: none; color: var(--t); }
 .pf-slim .pf-inner { padding: 14px 18px; }
-.pf-player > img, .pf-disc { width: 50px; height: 50px; border-radius: 11px; object-fit: cover; flex: none; }
+.pf-player > img, .pf-disc { width: 50px; height: 50px; border-radius: 11px; object-fit: cover; grid-row: span 2; }
 .pf-disc { border-radius: 50%; background: radial-gradient(circle, var(--a) 0 21%, #0b0d11 22% 25%, #1b2029 26%), #1b2029; background-image: radial-gradient(circle, var(--a) 0 20%, transparent 21%), repeating-radial-gradient(circle, #12161d 0 1.5px, #262d39 2px 3.5px); animation: pf-spin 3s linear infinite paused; }
 .pf-disc[data-on] { animation-play-state: running; }
 @keyframes pf-spin { to { rotate: 360deg; } }
-.pf-player > div:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: .93em; }
+.pf-player > div:nth-child(2) { min-width: 0; display: flex; flex-direction: column; font-size: .93em; }
 .pf-player > div:nth-child(2) > :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pf-player > div:nth-child(2) > span { opacity: .75; }
-.pf-seek { display: flex; align-items: center; gap: 8px; font-size: .8em; font-variant-numeric: tabular-nums; opacity: .92; }
+.pf-seek { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; font-size: .8em; font-variant-numeric: tabular-nums; opacity: .92; }
 .pf-keys { display: flex; align-items: center; gap: 9px; } .pf-keys button { display: grid; place-items: center; min-width: 26px; height: 34px; }
 .pf input[type="range"] { appearance: none; -webkit-appearance: none; flex: 1; min-width: 0; height: 16px; margin: 0; background: linear-gradient(to right, currentColor var(--p), color-mix(in srgb, currentColor 24%, transparent) var(--p)) center / 100% 4px no-repeat; cursor: pointer; border-radius: 4px; }
 .pf input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 11px; border-radius: 50%; background: currentColor; }

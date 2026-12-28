@@ -431,16 +431,16 @@ function Player({ doc, audio }: Parts) {
       <div>
         <b>{t.title || "Untitled"}</b>
         {t.artist && <span>{t.artist}</span>}
-        <div className="pf-seek">
-          <span>{mmss(audio.time)}</span>
-          <input type="range" min={0} max={audio.length || 1} step={0.1} value={audio.time} onChange={(e) => audio.seek(+e.target.value)} aria-label="Position in song" style={{ "--p": `${(audio.time / (audio.length || 1)) * 100}%` } as CSSProperties} />
-          <span>{mmss(audio.length)}</span>
-        </div>
       </div>
       <div className="pf-keys">
         {audio.count > 1 && <button onClick={() => audio.go(-1)} aria-label="Previous song"><SkipBack size={16} fill="currentColor" /></button>}
         <button onClick={audio.toggle} aria-label={audio.playing ? "Pause" : "Play"}>{audio.playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</button>
         {audio.count > 1 && <button onClick={() => audio.go(1)} aria-label="Next song"><SkipForward size={16} fill="currentColor" /></button>}
+      </div>
+      <div className="pf-seek">
+        <span>{mmss(audio.time)}</span>
+        <input type="range" min={0} max={audio.length || 1} step={0.1} value={audio.time} onChange={(e) => audio.seek(+e.target.value)} aria-label="Position in song" style={{ "--p": `${(audio.time / (audio.length || 1)) * 100}%` } as CSSProperties} />
+        <span>{mmss(audio.length)}</span>
       </div>
     </div>
   );

@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
-  outputFileTracingIncludes: { "/api/card/[handle]": ["./src/assets/*"] },
+  serverExternalPackages: ["wawoff2"],
+  outputFileTracingIncludes: { "/api/card/[handle]": ["./src/assets/*", "./public/fonts/*", "./public/icons/*"] },
   async headers() {
     return [{
       source: "/:path*",

@@ -10,16 +10,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ name: st
   const path = file && join(DATA, "files", file.id);
   const info = path && (await stat(/* turbopackIgnore: true */ path).catch(() => null));
   if (!file || !path || !info) return new Response("Not found", { status: 404 });
+  const tag = `"${file.id}-${info.size}"`; // an upload never changes under the same name
   const headers: Record<string, string> = {
     "content-type": file.mime,
     "cache-control": "public, max-age=31536000, immutable",
     "accept-ranges": "bytes",
+    // Lets a browser join the parts of a song it has already fetched, rather than start it over.
+    etag: tag,
+    "last-modified": info.mtime.toUTCString(),
     // Uploads are only ever pictures, sound, video or fonts, and never run as a page.
     "content-security-policy": "default-src 'none'; sandbox",
     "x-content-type-options": "nosniff",
   };
   let start = 0, end = info.size - 1, status = 200;
-  const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+  if (req.headers.get("if-none-match")?.includes(tag)) return new Response(null, { status: 304, headers });
+  const same = req.headers.get("if-range") ?? tag;
+  const range = (same === tag || same === headers["last-modified"]) && req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (range[1] || range[2])) {
     if (range[1]) {
       start = Number(range[1]);
