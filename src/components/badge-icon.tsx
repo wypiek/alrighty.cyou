@@ -3,6 +3,7 @@
 import type { SiteBadge } from "@/lib/claims";
 
 const G: Record<string, [string, string]> = {
+  owner: ["", "M12 .8l2.700 2.300 3.500-.4 1.200 3.300 3.200 1.500-.6 3.500 1.700 3-2.600 2.500-.2 3.500-3.500.6-2.200 2.700L12 22l-3.200 1.300-2.200-2.700-3.500-.6-.2-3.500L.3 14l1.700-3-.6-3.500L4.600 6l1.200-3.300 3.500.4L12 .8ZM7.300 16.200 6.300 8.700l3.300 2.300L12 7l2.400 4 3.300-2.300-1 7.500Z"],
   verified: ["", "M12 .8l2.700 2.300 3.500-.4 1.200 3.300 3.200 1.500-.6 3.500 1.700 3-2.600 2.500-.2 3.500-3.500.6-2.200 2.700L12 22l-3.200 1.300-2.200-2.700-3.500-.6-.2-3.500L.3 14l1.700-3-.6-3.500L4.600 6l1.200-3.300 3.500.4L12 .8ZM10.700 16.500l6.600-6.600-1.600-1.600-5 5-2.400-2.400-1.600 1.600 4 4Z"],
   developer: ["M2 6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V6Z", "M9.200 8.200 5.500 12l3.700 3.800 1.500-1.500L8.500 12l2.200-2.300-1.500-1.500Zm5.600 0-1.500 1.500 2.200 2.300-2.200 2.300 1.500 1.500 3.700-3.800-3.700-3.800Z"],
   staff: ["M12 1.500 21 5v6.500c0 5.400-3.700 9.300-9 11-5.300-1.700-9-5.600-9-11V5l9-3.500Z", "M12 6.500 13.500 10l3.800.3-2.900 2.500.9 3.700L12 14.500l-3.300 2 .9-3.700-2.900-2.500 3.800-.3L12 6.500Z"],
@@ -32,6 +33,7 @@ const G: Record<string, [string, string]> = {
 /** `given` ones can't be earned: the site hands them out. */
 export type BadgeInfo = { name: string; how: string; color: string; light: string; given?: true };
 const SITE: Record<SiteBadge, BadgeInfo> = {
+  owner: { name: "Owner", how: "Owns alrighty.cyou", color: "#8a5a00", light: "#ffd23f", given: true },
   verified: { name: "Verified", how: "Checked by alrighty.cyou", color: "#0a63d6", light: "#5fb3ff", given: true },
   developer: { name: "Developer", how: "Builds alrighty.cyou", color: "#00707a", light: "#5fe0e6", given: true },
   staff: { name: "Staff", how: "Runs alrighty.cyou", color: "#0a57c9", light: "#7ab8ff", given: true },

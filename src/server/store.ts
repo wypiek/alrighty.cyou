@@ -33,7 +33,7 @@ export class Oops extends Error {
 export type User = {
   id: number; handle: string; password: string; recovery: string; created: number; doc: string; updated: number;
   views: number; board: number; totp: string | null; codes: string | null; api: string | null; embed: string; staff: number;
-  verified: number; developer: number;
+  verified: number; developer: number; owner: number;
   /** Why the account was closed off, or null. */
   suspended: string | null;
 };
@@ -198,10 +198,11 @@ export function addAlias(user: User, name: string) {
 }
 export const dropAlias = (user: User, name: string) => db().run("DELETE FROM aliases WHERE user = ? AND name = ?", user.id, name);
 
-/** Badges come from what an account has done. None are for sale. The first three are given by hand: see admin.ts. */
+/** Badges come from what an account has done. None are for sale. The first four are given by hand: see admin.ts. */
 export function earnedBadges(user: User): string[] {
   const n = (sql: string) => db().get<{ n: number }>(sql, user.id)?.n ?? 0;
   const out: string[] = [];
+  if (user.owner) out.push("owner");
   if (user.verified) out.push("verified");
   if (user.developer) out.push("developer");
   if (user.staff) out.push("staff");

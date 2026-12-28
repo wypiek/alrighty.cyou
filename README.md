@@ -60,21 +60,25 @@ docker compose run --rm --no-deps -T web tar czf - -C /data . > backup.tgz
 docker compose start
 ```
 
-## Verified, staff and developers
+## Owner, verified, staff and developers
 
 Nobody can make these badges for themselves. They're given out on the server, from this folder (with `sudo`
 if Docker needs it):
 
 ```sh
+./admin.sh owner <name>        # Owner badge and the admin panel, over everyone else
 ./admin.sh verify <name>       # Verified badge
 ./admin.sh staff <name>        # Staff badge and the admin panel
 ./admin.sh developer <name>    # Developer badge and the admin panel
 ./admin.sh list                # who has one
 ```
 
-`unverify`, `unstaff` and `undeveloper` take them away again. The panel is at `/dash/admin`: finding people,
-verifying them, removing badges they made, and suspending or deleting accounts. It can't make more staff or
-developers, so someone who gets into a staff account can't either. Changing an account's name takes Verified away.
+`unowner`, `unverify`, `unstaff` and `undeveloper` take them away again, and `unsuspend` lifts a suspension. The
+panel is at `/dash/admin`: finding people, verifying them, removing badges they made, and suspending or deleting
+accounts. Changing an account's name takes Verified away.
+
+Staff and developers can't do anything to the owner's account, and can't suspend, delete or appoint each other.
+The owner can do all of that, to them and to their own account. Only the script can choose the owner.
 
 What counts as a fake is in `src/lib/claims.ts`.
 

@@ -5,7 +5,7 @@
 export const BADGE_ART = ["star", "heart", "bolt", "crown", "gem", "moon", "leaf", "note", "game", "brush", "paw", "skull"] as const;
 
 /** Badges that come from the site. One somebody made can't go by any of these ids. */
-export const SITE_BADGES = ["verified", "developer", "staff", "early", "year", "hundred", "tenk", "million", "maker", "host", "locked", "winter"] as const;
+export const SITE_BADGES = ["owner", "verified", "developer", "staff", "early", "year", "hundred", "tenk", "million", "maker", "host", "locked", "winter"] as const;
 export type SiteBadge = (typeof SITE_BADGES)[number];
 
 const TICKS = /[\u2611\u2705\u2713\u2714\u237b\u{1f5f8}\u{1f5f9}\u{1fbb1}]\ufe0f?/gu;
@@ -37,7 +37,9 @@ const WORDS = new Set(["mod", "mods", "dev", "devs", "develop", "official", "ofi
 const ENDS = /(?<!flag|di)staf[sz]?$|admins?$/;
 /** These only do as the whole badge: "Cat owner" is fine. */
 const WHOLE = new Set(["owner", "coowner", "siteowner", "founder", "cofounder", "ceo"].map(fold));
-const OTHER = /вериф|провер|админ|разработ|модератор|認証|认证|公式|官方|인증/i;
+/** Words that change nothing: "The real owner" is still "Owner". */
+const FILLER = new Set(["the", "a", "an", "this", "real", "true", "only", "main", "head", "of", "site", "website", "web", "platform", "project", "server", "app"].map(fold));
+const OTHER = /w[łl]a[śs]ciciel|владелец|вериф|провер|админ|разработ|модератор|認証|认证|公式|官方|인증/i;
 
 /** Whether a badge name says something only the site can say. */
 export function claims(name: string): boolean {
@@ -48,12 +50,12 @@ export function claims(name: string): boolean {
     // "s t a f f" and "V.E.R.I.F.I.E.D" are one word.
     const spelled = words.length > 1 && words.every((w) => w.length < 3);
     return [...words, ...(spelled ? [all] : [])].some((w) => WORDS.has(w) || ENDS.test(once(w)) || [...PARTS, ...SLIPS].some((p) => once(w).includes(p)))
-      || PARTS.some((p) => once(all).startsWith(p)) || WHOLE.has(all);
+      || PARTS.some((p) => once(all).startsWith(p)) || WHOLE.has(all) || WHOLE.has(words.filter((w) => !FILLER.has(w)).join(""));
   });
 }
 /** Names that would let a page's address do the same. Looser, since plenty of people are john.dev. */
 const HANDLES = new Set(["staff", "admin", "administrator", "moderator"].map(fold));
 export function claimsHandle(handle: string): boolean {
   const words = fold(handle).split(/[^a-z]+/).filter(Boolean), all = words.join("");
-  return [word("verif"), word("alrighty")].some((p) => once(all).includes(p)) || words.some((w) => HANDLES.has(w)) || all === fold("developer");
+  return [word("verif"), word("alrighty")].some((p) => once(all).includes(p)) || words.some((w) => HANDLES.has(w)) || all === fold("developer") || ["owner", "siteowner", "theowner"].some((w) => all === fold(w));
 }

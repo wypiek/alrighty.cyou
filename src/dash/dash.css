@@ -76,7 +76,8 @@ html:has(.dash) { background: #e4f0e8; }
 .adm-who { overflow-wrap: anywhere; } .adm-who p { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; } .adm b { font-weight: 600; } .adm small { display: block; } .adm-has { display: inline-flex; }
 .adm-do { --cap: #fbfffc; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .adm-do .btn { margin-bottom: 5px; }
 .adm-made { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; } .adm-made > span { display: inline-flex; align-items: center; gap: 7px; padding: 4px 5px 4px 6px; border-radius: 10px; background: #fbfffc; } .adm-made img { width: 22px; height: 22px; object-fit: contain; } .adm-dot { display: inline-flex; padding: 3px; border-radius: 6px; background: var(--ink); }
-.adm-made button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; } .adm-made button:hover { background: var(--hover); color: var(--hover-text); }
+.adm-roles { --cap: #fbfffc; } .adm-roles .btn { margin-bottom: 5px; }
+.adm-made > span button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; } .adm-made > span button:hover { background: var(--hover); color: var(--hover-text); }
 .adm-warn { padding: 13px 18px; border-radius: 14px; background: var(--ink); color: #fff; } .adm-warn a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .adm-log { display: grid; gap: 9px; max-height: 320px; overflow: auto; } .adm-log li { display: flex; justify-content: space-between; gap: 16px; } .adm-log b { font-weight: 600; } .adm-log small { flex: none; }
 @media (max-width: 760px) { .adm > li { grid-template-columns: 48px minmax(0, 1fr); } .adm-do, .adm-made { grid-column: 1 / -1; } }

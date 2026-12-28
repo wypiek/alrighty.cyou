@@ -153,12 +153,13 @@ const admin: Record<string, Closed> = {
   "POST admin": ({ body, rest }, u) => {
     const who = s.userById(Number(body.id));
     if (!who) throw new Oops("That account is gone.", 404);
-    if (rest === "verify") a.verify(u.handle, who, body.on === true);
-    else if (rest === "badge") a.dropBadge(u.handle, who, str(body.badge, 40));
-    else if (rest === "suspend") a.suspend(u.handle, who, body.on === true ? str(body.reason, 200) : null);
+    if (rest === "verify") a.verify(u, who, body.on === true);
+    else if (rest === "staff" || rest === "developer") a.setRole(u, who, rest, body.on === true);
+    else if (rest === "badge") a.dropBadge(u, who, str(body.badge, 40));
+    else if (rest === "suspend") a.suspend(u, who, body.on === true ? str(body.reason, 200) : null);
     else if (rest === "delete") {
       if (str(body.handle).trim().toLowerCase() !== who.handle) throw new Oops("That isn't the name of this account, so nothing was deleted.");
-      a.erase(u.handle, who);
+      a.erase(u, who);
       return { gone: true, log: a.log() };
     } else throw new Oops("There's nothing here.", 404);
     return { person: a.describe(who), log: a.log() };

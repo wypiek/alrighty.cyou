@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   created INTEGER NOT NULL, doc TEXT NOT NULL, updated INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0,
   board INTEGER NOT NULL DEFAULT 1, totp TEXT, codes TEXT, api TEXT UNIQUE,
   embed TEXT NOT NULL DEFAULT '{}', staff INTEGER NOT NULL DEFAULT 0,
-  verified INTEGER NOT NULL DEFAULT 0, developer INTEGER NOT NULL DEFAULT 0, suspended TEXT);
+  verified INTEGER NOT NULL DEFAULT 0, developer INTEGER NOT NULL DEFAULT 0, suspended TEXT,
+  owner INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS users_views ON users (board, views DESC);
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -39,7 +40,7 @@ CREATE TABLE IF NOT EXISTS salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_log (at INTEGER NOT NULL, by TEXT NOT NULL, what TEXT NOT NULL, who TEXT NOT NULL);
 `;
 /** Columns that came after the first release, for databases made before them. */
-const LATER = ["verified INTEGER NOT NULL DEFAULT 0", "developer INTEGER NOT NULL DEFAULT 0", "suspended TEXT"];
+const LATER = ["verified INTEGER NOT NULL DEFAULT 0", "developer INTEGER NOT NULL DEFAULT 0", "suspended TEXT", "owner INTEGER NOT NULL DEFAULT 0"];
 
 export type Db = ReturnType<typeof openDb>;
 
