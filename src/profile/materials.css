@@ -46,7 +46,7 @@
 .pf[data-buttons="frost"] .pf-icon { filter: none; display: grid; place-items: center; width: calc(var(--icon) + 26px); height: calc(var(--icon) + 26px); border-radius: 50%; transition: transform .6s var(--spring); } .pf[data-buttons="frost"] .pf-icon:hover { transform: translateY(-4px) scale(1.08); } .pf[data-buttons="frost"] .pf-icon:active { transform: scale(.86); transition-duration: .07s; }
 .pf[data-buttons="frost"] .pf-player { border-radius: 999px; padding: 6px 20px 6px 6px; rotate: -1.6deg; } .pf[data-buttons="frost"] .pf-slim .pf-player { rotate: none; box-shadow: none; background: none; backdrop-filter: none; } .pf[data-buttons="frost"] .pf-player > :is(img, .pf-disc) { border-radius: 50%; }
 .pf[data-buttons="frost"] .pf-share > button { border-radius: 50%; color: var(--ic, var(--cap-t)); }
-.pf[data-buttons="frost"] .pf-bare > :is(.pf-bio, .pf-facts), .pf[data-buttons="frost"] .pf-bare .pf-head > :not(.pf-name) { -webkit-text-stroke: 4px var(--cap); paint-order: stroke fill; }
+.pf[data-buttons="frost"] .pf-bare > :is(.pf-bio, .pf-facts), .pf[data-buttons="frost"] .pf-bare .pf-head > :not(.pf-name, .pf-title) { -webkit-text-stroke: 4px var(--cap); paint-order: stroke fill; }
 
 /* Die-cut stickers, stuck on by hand. Pointing at one lifts it. */
 .pf[data-buttons="sticker"] .pf-rows { flex-flow: row wrap; justify-content: center; gap: calc(var(--gap) * .7) calc(var(--gap) * .5); } .pf[data-buttons="sticker"][data-align="left"] .pf-rows { justify-content: flex-start; }

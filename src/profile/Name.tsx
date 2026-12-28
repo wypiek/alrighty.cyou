@@ -1,6 +1,6 @@
 "use client";
 
-import { useReducedMotion } from "motion/react";
+import { useStill } from "@/lib/still";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 import { MetalText } from "@/components/ui/metal-text";
 import type { Doc } from "@/lib/doc";
@@ -43,7 +43,7 @@ function useScramble(text: string, kind: Fx, still: boolean) {
 }
 
 export function Name({ text, fx, as: Tag = "span" }: { text: string; fx: Doc["nameFx"]; as?: "span" | "h1" }) {
-  const still = useReducedMotion() ?? false;
+  const still = useStill();
   const timed = fx.kind === "decrypt" || fx.kind === "shuffle" || fx.kind === "typewriter";
   const scrambled = useScramble(text, fx.kind, still || !timed);
   const uid = useId().replace(/\W/g, "");

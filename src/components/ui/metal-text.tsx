@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react"
+import { motion, type HTMLMotionProps } from "motion/react"
+
+import { useStill } from "@/lib/still"
 
 import { cn } from "@/lib/utils"
 
@@ -13,7 +15,7 @@ type MetalTextProps = Omit<HTMLMotionProps<"span">, "children"> & {
 
 // polished letters, bright at the top and dimmer below, with a glint now and then
 function MetalText({ every = 5, className, style, children, ...props }: MetalTextProps) {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useStill()
 
   return (
     <motion.span

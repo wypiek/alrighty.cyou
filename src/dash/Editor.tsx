@@ -216,33 +216,35 @@ function MusicPanel() {
 function Badges() {
   const { doc, info, set } = usePage();
   const b = doc.badges;
-  const mine = [...info.badges.map((id) => ({ id, custom: false })), ...b.custom.map((c) => ({ id: c.id, custom: true }))].sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
+  const mine = [...info.badges.filter((id) => id !== "verified").map((id) => ({ id, custom: false })), ...b.custom.map((c) => ({ id: c.id, custom: true }))].sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
   const missing = Object.keys(BADGES).filter((k) => !info.badges.includes(k) && !BADGES[k].given);
+  const row = (x: { id: string }, grip: React.ReactNode) => {
+    const c = b.custom.find((y) => y.id === x.id), info = BADGES[x.id], color = c?.color ?? b.colors[x.id] ?? (wantsWhite(doc.color.text) ? info.color : info.light), off = b.hidden.includes(x.id);
+    return (
+      <div className="card-row" data-off={off || undefined}>
+        <div className="card-line">
+          {grip ?? <span className="grip-gap" />}<span style={{ color }}>{c?.image ? <img src={c.image} alt="" width={22} height={22} /> : <BadgeIcon name={c?.icon ?? x.id} size={22} />}</span>
+          <span className="grow min-w-0"><b>{c ? c.name || "Your badge" : info.name}</b>{!c && <small className="block">{x.id === "verified" ? "Shows on your picture, or after your name if you don’t have one" : info.how}</small>}</span>
+          <label className="swatch" style={{ "--c": color } as React.CSSProperties}><input type="color" value={color} aria-label="Colour" onChange={(e) => (c ? set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, color: e.target.value } : y)) }) : set("badges", { colors: { ...b.colors, [x.id]: e.target.value } }))} /></label>
+          <button className="icon-btn" aria-label={off ? "Show" : "Hide"} onClick={() => set("badges", { hidden: off ? b.hidden.filter((h) => h !== x.id) : [...b.hidden, x.id] })}>{off ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+          {c && <button className="icon-btn" aria-label="Delete badge" onClick={() => set("badges", { custom: b.custom.filter((y) => y.id !== c.id) })}><Trash2 size={16} /></button>}
+        </div>
+        {c && (
+          <div className="card-more">
+            <Text label="Name" value={c.name} max={24} note={claims(c.name) ? <span className="err" role="alert">Only the site can give out a badge like that. Pick another name.</span> : undefined} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, name: v } : y)) })} />
+            <Tiles label="Icon" value={c.image ? "" : c.icon} options={BADGE_ART.map((a) => [a, cap(a)])} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, icon: v as typeof y.icon, image: "" } : y)) })} render={(v, l) => <span title={l} style={{ color }}><BadgeIcon name={v} size={24} /></span>} />
+            <File small label="Or upload an icon" slot="image" value={c.image} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, image: v } : y)) })} />
+          </div>
+        )}
+      </div>
+    );
+  };
   return (
     <>
-      <Group title="Your badges" note={mine.length ? undefined : "You don’t have any yet. Make your own below."}>
+      <Group title="Your badges" note={mine.length || info.badges.includes("verified") ? undefined : "You don’t have any yet. Make your own below."}>
+        {info.badges.includes("verified") && row({ id: "verified" }, null)}
         <Sortable items={mine} set={(v) => set("badges", { order: v.map((x) => x.id) })} label={(x) => BADGES[x.id]?.name ?? "badge"}>
-          {(x, grip) => {
-            const c = b.custom.find((y) => y.id === x.id), info = BADGES[x.id], color = c?.color ?? b.colors[x.id] ?? (wantsWhite(doc.color.text) ? info.color : info.light), off = b.hidden.includes(x.id);
-            return (
-              <div className="card-row" data-off={off || undefined}>
-                <div className="card-line">
-                  {grip}<span style={{ color }}>{c?.image ? <img src={c.image} alt="" width={22} height={22} /> : <BadgeIcon name={c?.icon ?? x.id} size={22} />}</span>
-                  <span className="grow min-w-0"><b>{c ? c.name || "Your badge" : info.name}</b>{info && <small className="block">{info.how}</small>}</span>
-                  <label className="swatch" style={{ "--c": color } as React.CSSProperties}><input type="color" value={color} aria-label="Colour" onChange={(e) => (c ? set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, color: e.target.value } : y)) }) : set("badges", { colors: { ...b.colors, [x.id]: e.target.value } }))} /></label>
-                  <button className="icon-btn" aria-label={off ? "Show" : "Hide"} onClick={() => set("badges", { hidden: off ? b.hidden.filter((h) => h !== x.id) : [...b.hidden, x.id] })}>{off ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-                  {c && <button className="icon-btn" aria-label="Delete badge" onClick={() => set("badges", { custom: b.custom.filter((y) => y.id !== c.id) })}><Trash2 size={16} /></button>}
-                </div>
-                {c && (
-                  <div className="card-more">
-                    <Text label="Name" value={c.name} max={24} note={claims(c.name) ? <span className="err" role="alert">Only the site can give out a badge like that. Pick another name.</span> : undefined} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, name: v } : y)) })} />
-                    <Tiles label="Icon" value={c.image ? "" : c.icon} options={BADGE_ART.map((a) => [a, cap(a)])} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, icon: v as typeof y.icon, image: "" } : y)) })} render={(v, l) => <span title={l} style={{ color }}><BadgeIcon name={v} size={24} /></span>} />
-                    <File small label="Or upload an icon" slot="image" value={c.image} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, image: v } : y)) })} />
-                  </div>
-                )}
-              </div>
-            );
-          }}
+          {row}
         </Sortable>
         {b.custom.length < 10 && <button className="btn justify-self-start" onClick={() => set("badges", { custom: [...b.custom, CustomSchema.parse({ id: newId(), name: "", icon: "star", color: "#ffd23f" })] })}><Plus size={16} />Make a badge</button>}
       </Group>

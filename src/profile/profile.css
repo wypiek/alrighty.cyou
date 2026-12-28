@@ -55,6 +55,21 @@
 .pf-head { display: flex; flex-direction: column; gap: 4px; align-items: inherit; min-width: 0; max-width: 100%; }
 .pf-name { position: relative; display: inline-block; margin: 0; font-family: var(--name-font); font-weight: var(--name-w); font-size: var(--ns); line-height: 1.15; overflow-wrap: anywhere; filter: drop-shadow(0 0 var(--g-name) var(--glow)); }
 .pf-name-in { display: inline-block; min-width: 1ch; }
+/* Verified on the picture: centred on its edge at the bottom right, however round the picture is. */
+.pf-ava > .pf-tick { --s: clamp(22px, var(--ava) * .27, 42px); --in: calc(var(--ava) * var(--round) * .293 - var(--s) * .5 + var(--s) * .16 - var(--rim, 0px)); position: absolute; z-index: 3; right: var(--in); bottom: var(--in); width: var(--s); height: var(--s); }
+.pf-tick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / .3); } .pf-tick > svg { position: absolute; inset: 9%; width: 82%; height: 82%; }
+.pf:is([data-frame="sticker"], [data-frame="pin"]) .pf-tick { --rim: 7px; } .pf[data-frame="orbit"] .pf-tick { --rim: 5px; }
+/* The name with Verified after it, for pages without a picture. The name's last word carries the room for the badge, which then takes none of its own,
+   so a name that wraps never leaves it alone on a line. */
+.pf-title { --v: max(.6em, 18px); position: relative; max-width: 100%; font-family: var(--name-font); font-size: var(--ns); line-height: 1.15; }
+.pf-title > .pf-badge { vertical-align: .05em; margin-left: calc(var(--v) * -1); } .pf-title > .pf-badge svg { width: var(--v); height: var(--v); }
+.pf-title > .pf-name, .pf-title > .pf-name > .pf-name-in { display: inline; } .pf-title > .pf-name > .pf-name-in { padding-right: calc(var(--v) + .22em); }
+/* These draw over the whole name as one box, so the badge goes beside it: level with the last line, or with the middle of a plate. */
+.pf-title[data-box] { display: flex; align-items: flex-end; gap: .22em; }
+.pf-title[data-box="plate"] { align-items: center; }
+.pf-title[data-box] > .pf-name { display: inline-block; min-width: 0; }
+.pf-title[data-box] > .pf-name > .pf-name-in { display: inline-block; padding-right: 0; }
+.pf-title[data-box] > .pf-badge { flex: none; height: 1.15em; align-items: center; margin-left: 0; }
 .pf-at, .pf-under { color: var(--m); }
 .pf-under { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; }
 .pf-defs { position: absolute; }
@@ -231,6 +246,7 @@
   .pf-folio, .pf-cols[data-two] { grid-template-columns: minmax(0, 1fr); }
   /* Names of badges open from the row, so the first and last ones aren’t cut off by the screen. */
   .pf-badge { position: static; } .pf[data-align="left"] .pf-badge::after, .pf :is(.pf-side, .pf-wide) .pf-badge::after { left: 0; translate: 0 !important; } .pf[data-align="right"] .pf-badge::after { left: auto; right: 0; translate: 0 !important; }
-  .pf-lead { align-items: flex-end; } .pf-name { font-size: min(var(--ns), 13vw); }
+  .pf .pf-tick::after { width: max-content; max-width: 136px; white-space: normal; text-align: center; } .pf[data-align] .pf-wide .pf-tick::after { left: 0; right: auto; }
+  .pf-lead { align-items: flex-end; } .pf-name, .pf-title { font-size: min(var(--ns), 13vw); }
 }
 @media (prefers-reduced-motion: reduce) { .pf *, .pf *::before, .pf *::after { animation: none !important; transition: none !important; } }

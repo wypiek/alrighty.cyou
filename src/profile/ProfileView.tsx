@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, Hand, Heart, Lock, Pause, Play, Power, QrCode, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
-import { useReducedMotion } from "motion/react";
+import { useStill } from "@/lib/still";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BadgeIcon, BADGES } from "@/components/badge-icon";
 import { BorderBeam } from "@/components/ui/border-beam";
@@ -25,7 +25,7 @@ const mixin = (hex: string, pct: number) => `color-mix(in srgb, ${hex} ${pct}%, 
 export const fontStack = (f: string) => (f === "custom" ? '"pf-custom", var(--font-ui)' : f === "rubik" ? "var(--font-ui)" : f === "commissioner" ? '"Commissioner Variable", var(--font-ui)' : `"${f}", var(--font-ui)`);
 
 export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: Mode }) {
-  const still = useReducedMotion() ?? false;
+  const still = useStill();
   const [open, setOpen] = useState(!doc.enter.on);
   const audio = useAudio(doc.audio, open);
   const presence = useLive("discord", doc.discord.id && (doc.discord.avatar || doc.discord.decoration) ? doc.discord.id : "", 60);
@@ -306,15 +306,19 @@ function Panel({ doc, info, children, className = "" }: { doc: Doc; info?: Info;
   );
 }
 
-function Ava({ doc, info, presence }: Parts) {
-  const src = (doc.discord.avatar && presence?.avatar) || doc.avatar;
-  // These two have a gap where the picture goes, so a letter stands in for it.
-  if (!src && doc.layout.kind !== "banner" && doc.layout.kind !== "folio") return null;
+const pictureOf = ({ doc, presence }: Parts) => (doc.discord.avatar && presence?.avatar) || doc.avatar;
+/** These two have a gap where the picture goes, so without one a letter stands in for it. */
+const hasPicture = (p: Parts) => !!pictureOf(p) || p.doc.layout.kind === "banner" || p.doc.layout.kind === "folio";
+const isVerified = ({ doc, info }: Parts) => info.badges.includes("verified") && doc.badges.show && !doc.badges.hidden.includes("verified");
+function Ava(p: Parts) {
+  const { doc, info, presence } = p, src = pictureOf(p);
+  if (!hasPicture(p)) return null;
   return (
     <span className="pf-ava">
       {src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : <span className="pf-initial">{[...(doc.name || info.handle)][0]?.toUpperCase()}</span>}
       {doc.discord.decoration && presence?.decoration && <img className="pf-deco" src={presence.decoration} alt="" referrerPolicy="no-referrer" />}
       {doc.layout.frame === "orbit" && <Orbit word={info.handle} />}
+      {isVerified(p) && <PictureTick doc={doc} />}
     </span>
   );
 }
@@ -328,37 +332,53 @@ function Orbit({ word }: { word: string }) {
     </svg>
   );
 }
+type Shown = { id: string; name: string; how: string; color: string; icon: string; image: string };
+const siteBadge = (doc: Doc, id: string): Shown => ({ id, name: BADGES[id].name, how: BADGES[id].how, color: doc.badges.colors[id] ?? (wantsWhite(doc.color.text) ? BADGES[id].color : BADGES[id].light), icon: id, image: "" });
+const Badge = ({ doc, x }: { doc: Doc; x: Shown }) => (
+  <span className="pf-badge" tabIndex={0} data-tip={`${x.name}: ${x.how}`} aria-label={x.name} style={{ color: doc.badges.mono ? doc.badges.color : x.color }}>
+    {x.image ? <img src={x.image} alt="" /> : <BadgeIcon name={x.icon} size={20} />}
+  </span>
+);
+/** Verified, on the corner of the picture. It sits on a photo and not on the page, so it brings its own backing. */
+function PictureTick({ doc }: { doc: Doc }) {
+  const { frame, avatarRadius } = doc.layout, round = frame === "pin" || frame === "orbit" ? 50 : frame === "photo" ? 0 : avatarRadius;
+  const color = doc.badges.mono ? doc.badges.color : doc.badges.colors.verified ?? BADGES.verified.color;
+  return (
+    <span className="pf-badge pf-tick" tabIndex={0} data-tip={`${BADGES.verified.name}: ${BADGES.verified.how}`} aria-label={BADGES.verified.name}
+      style={{ color, "--round": Math.min(50, round) / 100, "--back": wantsWhite(color) ? "#fff" : "#0c0f14" } as CSSProperties}><BadgeIcon name="verified" /></span>
+  );
+}
+/** Every badge but Verified, which goes on the picture, or after the name when there isn't one. */
 function Badges({ doc, info }: Parts) {
   const b = doc.badges;
   const all = [
-    ...info.badges.map((id) => ({ id, name: BADGES[id].name, how: BADGES[id].how, color: b.colors[id] ?? (wantsWhite(doc.color.text) ? BADGES[id].color : BADGES[id].light), icon: id, image: "" })),
+    ...info.badges.filter((id) => id !== "verified").map((id) => siteBadge(doc, id)),
     ...b.custom.map((c) => ({ id: c.id, name: c.name || "Badge", how: `made by ${info.handle}`, color: c.color, icon: c.icon, image: c.image })),
   ].filter((x) => !b.hidden.includes(x.id)).sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
   if (!b.show || !all.length) return null;
   return (
-    <div className="pf-badges">
-      {all.map((x) => (
-        <span key={x.id} className="pf-badge" tabIndex={0} data-tip={x.how ? `${x.name}: ${x.how}` : x.name} aria-label={x.name} style={{ color: b.mono ? b.color : x.color }}>
-          {x.image ? <img src={x.image} alt="" /> : <BadgeIcon name={x.icon} size={20} />}
-        </span>
-      ))}
-    </div>
+    <div className="pf-badges">{all.map((x) => <Badge key={x.id} doc={doc} x={x} />)}</div>
   );
 }
 export const rank = (order: string[], id: string) => { const i = order.indexOf(id); return i < 0 ? 999 : i; };
 
-function Head({ doc, info }: Parts) {
+/** Name effects drawn over the whole name as one box. */
+const BOXED: Partial<Record<Doc["nameFx"]["kind"], string>> = { glitch: "", fuzzy: "", squiggle: "", chrome: "", sparkle: "", "rainbow-sparkle": "", tape: "plate", display: "plate" };
+function Head(p: Parts) {
+  const { doc, info } = p;
   const under = [doc.pronouns, doc.occupation].filter(Boolean);
+  const name = <Name as="h1" text={doc.name || info.handle} fx={doc.nameFx} />;
+  const verified = isVerified(p) && !hasPicture(p);
   return (
     <header className="pf-head">
-      <Name as="h1" text={doc.name || info.handle} fx={doc.nameFx} />
+      {verified ? <div className="pf-title" data-box={BOXED[doc.nameFx.kind]}>{name}<Badge doc={doc} x={siteBadge(doc, "verified")} /></div> : name}
       {doc.nameFx.at && <span className="pf-at">@{info.handle}</span>}
       {under.length > 0 && <p className="pf-under">{under.map((u, i) => <span key={i}>{u}</span>)}</p>}
     </header>
   );
 }
 function Bio({ doc }: Parts) {
-  const still = useReducedMotion() ?? false;
+  const still = useStill();
   const lines = doc.bio.lines.filter(Boolean);
   const typed = useTyped(lines, doc.bio, still || !doc.bio.typed);
   if (!lines.length) return null;

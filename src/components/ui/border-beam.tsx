@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { motion, useReducedMotion, type HTMLMotionProps } from "motion/react"
+import { motion, type HTMLMotionProps } from "motion/react"
+
+import { useStill } from "@/lib/still"
 
 import { afterglow, ringMask } from "@/lib/afterglow"
 import { cn } from "@/lib/utils"
@@ -36,7 +38,7 @@ function BorderBeam({
   active = true,
   ...props
 }: BorderBeamProps) {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useStill()
   const ref = React.useRef<HTMLDivElement>(null)
   const [diagonal, setDiagonal] = React.useState(0)
 
