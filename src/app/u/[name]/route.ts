@@ -1,12 +1,11 @@
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { Readable } from "node:stream";
 import { DATA } from "@/server/db";
-import { fileById } from "@/server/store";
+import { fileById, tune } from "@/server/store";
 
 export async function GET(req: Request, { params }: { params: Promise<{ name: string }> }) {
   const file = fileById((await params).name.split(".")[0]);
+  if (file) tune(file);
   const path = file && join(DATA, "files", file.id);
   const info = path && (await stat(/* turbopackIgnore: true */ path).catch(() => null));
   if (!file || !path || !info) return new Response("Not found", { status: 404 });
@@ -36,5 +35,28 @@ export async function GET(req: Request, { params }: { params: Promise<{ name: st
     headers["content-range"] = `bytes ${start}-${end}/${info.size}`;
   }
   headers["content-length"] = String(end - start + 1);
-  return new Response(Readable.toWeb(createReadStream(/* turbopackIgnore: true */ path, { start, end })) as ReadableStream, { status, headers });
+  return new Response(await piece(path, start, end), { status, headers });
+}
+
+/** Part of a file, read as it's asked for. Browsers hang up partway through songs all the time, which Node's own stream adapter can throw on. */
+async function piece(path: string, start: number, end: number) {
+  const file = await open(/* turbopackIgnore: true */ path);
+  let at = start;
+  return new ReadableStream<Uint8Array>({
+    async pull(out) {
+      try {
+        const { bytesRead, buffer } = await file.read(new Uint8Array(Math.min(65536, end - at + 1)), 0, undefined, at);
+        at += bytesRead;
+        if (bytesRead) out.enqueue(buffer.subarray(0, bytesRead));
+        if (!bytesRead || at > end) {
+          await file.close();
+          out.close();
+        }
+      } catch (e) {
+        await file.close().catch(() => {});
+        out.error(e);
+      }
+    },
+    cancel: () => file.close().catch(() => {}),
+  });
 }

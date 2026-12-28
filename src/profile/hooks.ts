@@ -63,6 +63,9 @@ export function useTyped(lines: string[], o: Doc["bio"], still: boolean) {
   return out;
 }
 
+/** Browsers keep uploads for a year, so songs whose length was put right need an address they haven't seen. */
+const fresh = (src: string) => (src.endsWith(".mp3") ? `${src}?2` : src);
+
 export function useAudio(a: Doc["audio"], open: boolean) {
   const el = useRef<HTMLAudioElement | null>(null);
   const [at, setAt] = useState(0);
@@ -122,7 +125,7 @@ export function useAudio(a: Doc["audio"], open: boolean) {
   useEffect(() => { if (open && tracks.length) play(); }, [open, play, tracks.length]);
 
   const bind = {
-    ref: el, src: track?.src, preload: "metadata" as const, loop: tracks.length < 2,
+    ref: el, src: track && fresh(track.src), preload: "metadata" as const, loop: tracks.length < 2,
     onPlay: () => setPlaying(true), onPause: () => setPlaying(false), onEnded: () => go(1),
     onTimeUpdate: (e: React.SyntheticEvent<HTMLAudioElement>) => {
       if (!e.currentTarget.readyState) return; // being reopened, which reads as 0

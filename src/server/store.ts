@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ct from "countries-and-timezones";
 import { applyPieces, assetsIn, forgery, handleProblem, lookOf, parseDoc, type Doc, type Piece } from "../lib/doc.ts";
@@ -7,6 +7,7 @@ import { newDoc } from "../lib/presets.ts";
 import { checkSecret, hashSecret, phrase, sha, shortId, token, totpOk, totpSecret } from "./crypto.ts";
 import { DATA, db } from "./db.ts";
 import { LIMITS, sniff, type Slot } from "./media.ts";
+import { indexed } from "./mp3.ts";
 
 const DAY = 86_400_000;
 export const SESSION_DAYS = 28;
@@ -37,7 +38,7 @@ export type User = {
   /** Why the account was closed off, or null. */
   suspended: string | null;
 };
-export type FileRow = { id: string; user: number; ext: string; mime: string; size: number; name: string; folder: string; hosted: number; created: number; views: number };
+export type FileRow = { id: string; user: number; ext: string; mime: string; size: number; name: string; folder: string; hosted: number; created: number; views: number; tuned: number };
 export type Embed = { title: string; description: string; color: string };
 
 export const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -228,12 +229,29 @@ export function saveFile(user: User, bytes: Buffer, name: string, slot: Slot, fo
   const used = db().get<{ n: number }>("SELECT coalesce(sum(size),0) n FROM files WHERE user = ?", user.id)!.n;
   if (used + bytes.length > QUOTA) throw new Oops("You're out of storage. Delete some files first.", 413);
   const id = shortId(10);
+  // Hosted files are kept exactly as they came.
+  if (type.ext === "mp3" && slot !== "host") bytes = indexed(bytes);
   writeFileSync(join(DATA, "files", id), bytes, { flag: "wx" });
-  db().run("INSERT INTO files (id,user,ext,mime,size,name,folder,hosted,created) VALUES (?,?,?,?,?,?,?,?,?)",
+  db().run("INSERT INTO files (id,user,ext,mime,size,name,folder,hosted,created,tuned) VALUES (?,?,?,?,?,?,?,?,?,1)",
     id, user.id, type.ext, type.mime, bytes.length, name.slice(0, 120) || "untitled", folder.slice(0, 40), slot === "host" ? 1 : 0, Date.now());
   return fileById(id)!;
 }
 export const fileById = (id: string) => db().get<FileRow>("SELECT f.* FROM files f JOIN users u ON u.id = f.user WHERE f.id = ? AND (f.hosted = 0 OR u.suspended IS NULL)", id);
+/** Songs from before uploads were checked get their index the first time they're played. */
+export function tune(f: FileRow) {
+  if (f.tuned || f.hosted || f.ext !== "mp3") return;
+  const path = join(DATA, "files", f.id);
+  try {
+    const was = readFileSync(path), now = indexed(was);
+    if (now !== was) {
+      writeFileSync(path + ".new", now);
+      renameSync(path + ".new", path);
+    }
+    db().run("UPDATE files SET tuned = 1, size = ? WHERE id = ?", now.length, f.id);
+  } catch (e) {
+    console.error(`Couldn't check the length of ${f.id}:`, e);
+  }
+}
 export const filesOf = (user: User) => db().all<FileRow>("SELECT * FROM files WHERE user = ? AND hosted = 1 ORDER BY created DESC", user.id);
 export const storage = (user: User) => ({ used: db().get<{ n: number }>("SELECT coalesce(sum(size),0) n FROM files WHERE user = ?", user.id)!.n, quota: QUOTA });
 export const moveFile = (user: User, id: string, folder: string, name: string) =>

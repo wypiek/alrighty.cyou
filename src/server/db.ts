@@ -40,15 +40,18 @@ CREATE TABLE IF NOT EXISTS salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS admin_log (at INTEGER NOT NULL, by TEXT NOT NULL, what TEXT NOT NULL, who TEXT NOT NULL);
 `;
 /** Columns that came after the first release, for databases made before them. */
-const LATER = ["verified INTEGER NOT NULL DEFAULT 0", "developer INTEGER NOT NULL DEFAULT 0", "suspended TEXT", "owner INTEGER NOT NULL DEFAULT 0"];
+const LATER: [string, string][] = [
+  ["users", "verified INTEGER NOT NULL DEFAULT 0"], ["users", "developer INTEGER NOT NULL DEFAULT 0"], ["users", "suspended TEXT"], ["users", "owner INTEGER NOT NULL DEFAULT 0"],
+  ["files", "tuned INTEGER NOT NULL DEFAULT 0"], // its length has been checked
+];
 
 export type Db = ReturnType<typeof openDb>;
 
 export function openDb(path: string) {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
-  const have = new Set(db.prepare("PRAGMA table_info(users)").all().map((c) => c.name));
-  for (const column of LATER) if (!have.has(column.split(" ")[0])) try { db.exec(`ALTER TABLE users ADD COLUMN ${column}`); } catch (e) {
+  const have = new Set(["users", "files"].flatMap((t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => `${t}.${c.name}`)));
+  for (const [table, column] of LATER) if (!have.has(`${table}.${column.split(" ")[0]}`)) try { db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`); } catch (e) {
     // Another process got there between looking and adding.
     if (!/duplicate column/.test(String(e))) throw e;
   }
