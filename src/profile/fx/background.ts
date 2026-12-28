@@ -1,15 +1,17 @@
 import type { Doc } from "@/lib/doc";
 
 type Effect = Doc["bg"]["effect"];
-type Opts = { effect: Effect; color: string; amount: number; speed: number; still?: boolean };
+type Opts = { light?: boolean; effect: Effect; color: string; amount: number; speed: number; still?: boolean };
 type P = { x: number; y: number; z: number; a: number; v: number; s: number };
 
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 const SHADERS = new Set<Effect>(["aurora", "plasma", "dither", "rays"]);
-export const CANVAS_EFFECTS = new Set<Effect>(["rain", "snow", "stars", "fireflies", "petals", "bubbles", "dust", ...SHADERS]);
+export const CANVAS_EFFECTS = new Set<Effect>(["rain", "snow", "stars", "fireflies", "petals", "bubbles", "dust", "map", "halftone", ...SHADERS]);
 
 /** Runs an effect on a canvas and hands back a way to stop it. */
 export function startBackground(canvas: HTMLCanvasElement, o: Opts): () => void {
+  if (o.effect === "map") return startMap(canvas, o);
+  if (o.effect === "halftone") return startHalftone(canvas, o);
   return SHADERS.has(o.effect) ? startShader(canvas, o) : startParticles(canvas, o);
 }
 
@@ -38,6 +40,127 @@ function loop(canvas: HTMLCanvasElement, max: number, still: boolean | undefined
     cancelAnimationFrame(raf);
     ro.disconnect();
   };
+}
+
+/** The same numbers every time, so a town keeps its streets. */
+const seeded = (n: number) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+
+/** A made-up town seen from above, drifting slowly, with rings going out from corners where people met. */
+function startMap(canvas: HTMLCanvasElement, o: Opts) {
+  const c = canvas.getContext("2d")!, [r, g, b] = rgb(o.color), ink = (a: number) => `rgba(${r},${g},${b},${a})`;
+  const town = document.createElement("canvas"), PAD = 160, sp = o.speed / 100;
+  let here: [number, number] = [0, 0], W = 0, H = 0, ratio = 1, corners: [number, number][] = [], rings: { x: number; y: number; t: number }[] = [], wait = 0.4;
+  const road = o.light ? "rgba(255,255,255,.95)" : "rgba(255,255,255,.13)", block = o.light ? "rgba(40,70,120,.07)" : "rgba(255,255,255,.035)", kerb = o.light ? "rgba(40,70,120,.1)" : "rgba(0,0,0,.28)";
+  const build = () => {
+    const R = seeded(4271), w = W + PAD * 2, h = H + PAD * 2, far = Math.hypot(w, h);
+    town.width = w * ratio; town.height = h * ratio;
+    const d = town.getContext("2d")!;
+    d.scale(ratio, ratio);
+    d.translate(w / 2, h / 2);
+    d.rotate(-0.24);
+    const cuts = () => { const out = [-far / 2]; while (out[out.length - 1] < far / 2) out.push(out[out.length - 1] + 74 + R() * 92); return out; };
+    const xs = cuts(), ys = cuts();
+    corners = [];
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < ys.length - 1; j++) {
+      const x = xs[i] + 7, y = ys[j] + 7, bw = xs[i + 1] - xs[i] - 14, bh = ys[j + 1] - ys[j] - 14, kind = R();
+      const a = -0.24, px = xs[i] * Math.cos(a) - ys[j] * Math.sin(a) + w / 2, py = xs[i] * Math.sin(a) + ys[j] * Math.cos(a) + h / 2;
+      if (px > PAD && py > PAD && px < w - PAD && py < h - PAD) corners.push([px, py]);
+      if (kind < 0.13) {
+        d.fillStyle = o.light ? "#c9ecb6" : "rgba(70,190,120,.2)";
+        d.beginPath(); d.roundRect(x, y, bw, bh, 12); d.fill();
+        d.fillStyle = o.light ? "#aede99" : "rgba(70,190,120,.24)";
+        for (let k = 0; k < 9; k++) { d.beginPath(); d.arc(x + 12 + R() * (bw - 24), y + 12 + R() * (bh - 24), 4 + R() * 6, 0, 6.283); d.fill(); }
+        continue;
+      }
+      // A block is a few buildings round a yard.
+      d.fillStyle = block;
+      d.beginPath(); d.roundRect(x, y, bw, bh, 7); d.fill();
+      const cols = Math.max(1, Math.round(bw / 42)), rows = Math.max(1, Math.round(bh / 42));
+      for (let m = 0; m < cols; m++) for (let n = 0; n < rows; n++) {
+        if (R() < 0.24) continue;
+        const cw = bw / cols, ch = bh / rows, s = 4 + R() * 5;
+        d.beginPath(); d.roundRect(x + m * cw + s, y + n * ch + s, cw - s * 1.6, ch - s * 1.6, 4); d.fill();
+      }
+    }
+    d.lineCap = "round";
+    const lay = (path: () => void, width: number) => { for (const [s, wd] of [[kerb, width + 3], [road, width]] as const) { d.strokeStyle = s; d.lineWidth = wd; d.beginPath(); path(); d.stroke(); } };
+    lay(() => { xs.forEach((x) => { d.moveTo(x, -far / 2); d.lineTo(x, far / 2); }); ys.forEach((y) => { d.moveTo(-far / 2, y); d.lineTo(far / 2, y); }); }, 9);
+    const river = () => { d.moveTo(-far / 2, h * 0.2); d.bezierCurveTo(-w * 0.2, h * 0.02, -w * 0.05, h * 0.62, w * 0.22, h * 0.26); d.bezierCurveTo(w * 0.38, h * 0.04, w * 0.44, h * 0.06, far / 2, -h * 0.12); };
+    d.strokeStyle = o.light ? "#fff" : "rgba(0,0,0,.5)"; d.lineWidth = 82; d.beginPath(); river(); d.stroke();
+    d.globalCompositeOperation = "destination-out"; d.strokeStyle = "#000"; d.lineWidth = 70; d.beginPath(); river(); d.stroke();
+    d.globalCompositeOperation = "source-over"; d.strokeStyle = o.light ? "#a9ddf4" : ink(0.34); d.beginPath(); river(); d.stroke();
+    lay(() => { d.moveTo(-far / 2, -h * 0.34); d.lineTo(far / 2, h * 0.42); d.moveTo(w * 0.12, -far / 2); d.lineTo(-w * 0.16, far / 2); }, 19);
+    const near = (list: number[], v: number) => list.reduce((best, q, i) => (Math.abs(q - v) < Math.abs(list[best] - v) ? i : best), 0);
+    // Parts of town already seen, as honeycomb cells.
+    const cx = xs[near(xs, -W * 0.36)], cy = ys[near(ys, H * 0.16)];
+    d.lineWidth = 2; d.strokeStyle = ink(0.55); d.fillStyle = ink(o.light ? 0.11 : 0.2);
+    for (const [q, s] of [[0, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [2, -1], [0, 2], [2, 0], [-1, 2], [1, -1]]) {
+      const x = cx + 27 * Math.sqrt(3) * (q + s / 2), y = cy + 27 * 1.5 * s;
+      d.beginPath();
+      for (let k = 0; k < 6; k++) d.lineTo(x + 25 * Math.sin((k * Math.PI) / 3), y + 25 * Math.cos((k * Math.PI) / 3));
+      d.closePath(); d.fill(); d.stroke();
+    }
+    d.font = "600 10px system-ui, sans-serif"; d.textAlign = "center"; d.textBaseline = "middle"; d.lineJoin = "round";
+    const NAMES = ["Orchard St", "Canal St", "Mill Rd", "4th Ave", "Harbour St", "Juniper Ln", "Union St", "Prospect Pl", "Fulton St", "2nd Ave", "Bakery Ln", "Station Rd"];
+    const label = (text: string, x: number, y: number, up: boolean) => {
+      d.save(); d.translate(x, y); if (up) d.rotate(-Math.PI / 2);
+      d.strokeStyle = o.light ? "#fff" : "rgba(0,0,0,.6)"; d.lineWidth = 4; d.strokeText(text.toUpperCase(), 0, 0);
+      d.fillStyle = o.light ? "#76808f" : "rgba(255,255,255,.6)"; d.fillText(text.toUpperCase(), 0, 0); d.restore();
+    };
+    ys.forEach((y, j) => { for (let i = j % 3; i < xs.length - 1; i += 4) label(NAMES[j % 12], (xs[i] + xs[i + 1]) / 2, y, false); });
+    xs.forEach((x, i) => { for (let j = (i + 1) % 3; j < ys.length - 1; j += 4) label(NAMES[(i * 5 + 3) % 12], x, (ys[j] + ys[j + 1]) / 2, true); });
+    // The way to where you are, along the streets.
+    const i = Math.max(3, near(xs, W * 0.36)), j = Math.max(2, near(ys, H * 0.3)), turns = [[i - 2, j - 2], [i - 1, j - 2], [i - 1, j - 1], [i, j - 1], [i, j]].map(([m, n]) => [xs[m], ys[n]]);
+    for (const [s, wd] of [["#fff", 15], [ink(1), 9]] as const) { d.strokeStyle = s; d.lineWidth = wd; d.beginPath(); turns.forEach(([x, y]) => d.lineTo(x, y)); d.stroke(); }
+    const [hx, hy] = turns[4], a = -0.24;
+    here = [hx * Math.cos(a) - hy * Math.sin(a) + w / 2, hx * Math.sin(a) + hy * Math.cos(a) + h / 2];
+  };
+  return loop(canvas, 2, o.still, (w, h, rt) => { W = w; H = h; ratio = rt; build(); }, (t, dt) => {
+    const dx = Math.sin(t * sp * 0.05) * PAD * 0.9, dy = Math.cos(t * sp * 0.037) * PAD * 0.8;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.drawImage(town, (dx - PAD) * ratio, (dy - PAD) * ratio);
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    wait -= dt * sp;
+    if (wait < 0 && corners.length) { const [x, y] = corners[Math.floor(Math.random() * corners.length)]; rings.push({ x, y, t: 0 }); wait = 2.6 - (o.amount / 100) * 2.2; }
+    if (o.still && !rings.length) rings = corners.filter((_, i) => i % 9 === 4).slice(0, 4).map(([x, y], i) => ({ x, y, t: 0.2 + i * 0.15 }));
+    const hx = here[0] + dx - PAD, hy = here[1] + dy - PAD, beat = o.still ? 0.4 : (t * sp * 0.8) % 1;
+    c.fillStyle = ink((1 - beat) * 0.3); c.beginPath(); c.arc(hx, hy, 17 + beat * 34, 0, 6.283); c.fill();
+    c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 9; c.shadowOffsetY = 3; c.beginPath(); c.arc(hx, hy, 17, 0, 6.283); c.fill();
+    c.shadowColor = "transparent"; c.fillStyle = ink(1); c.beginPath(); c.arc(hx, hy, 9.5, 0, 6.283); c.fill();
+    rings = rings.filter((q) => (q.t += o.still ? 0 : dt * sp * 0.55) < 1);
+    for (const q of rings) {
+      const x = q.x + dx - PAD, y = q.y + dy - PAD;
+      for (const lag of [0, 0.2]) {
+        const p = Math.max(0, q.t - lag) / (1 - lag), out = 1 - (1 - p) ** 3;
+        if (!p) continue;
+        c.strokeStyle = ink((1 - p) * 0.9); c.lineWidth = 9 * (1 - p) + 1;
+        c.beginPath(); c.arc(x, y, 12 + out * 92, 0, 6.283); c.stroke();
+      }
+      const pop = Math.min(1, q.t * 9) * Math.min(1, (1 - q.t) * 6);
+      c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 8; c.shadowOffsetY = 2;
+      c.beginPath(); c.arc(x, y, 12 * pop, 0, 6.283); c.fill();
+      c.shadowColor = "transparent"; c.fillStyle = ink(1);
+      c.beginPath(); c.arc(x, y, 7.5 * pop, 0, 6.283); c.fill();
+    }
+  });
+}
+
+/** Printed dots that swell towards one corner and breathe a little. */
+function startHalftone(canvas: HTMLCanvasElement, o: Opts) {
+  const c = canvas.getContext("2d")!, step = 17;
+  let W = 0, H = 0;
+  return loop(canvas, 2, o.still, (w, h, r) => { W = w; H = h; c.setTransform(r, 0, 0, r, 0, 0); }, (t) => {
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = o.color;
+    c.beginPath();
+    for (let j = 0, y = 0; y < H + step; j++, y = (j * step) / 1.4142) for (let x = j % 2 ? step / 1.4142 : 0; x < W + step; x += step * 1.4142) {
+      const f = (x / W) * 0.45 + (y / H) * 0.75 - 0.42 + Math.sin(x / 260 + t * 0.35 * (o.speed / 100)) * 0.06;
+      const k = Math.min(1, Math.max(0, f)) * step * 0.82 * (0.35 + o.amount / 90);
+      if (k > 0.5) { c.moveTo(x + k, y); c.arc(x, y, k, 0, 6.283); }
+    }
+    c.fill();
+  });
 }
 
 function startParticles(canvas: HTMLCanvasElement, o: Opts) {

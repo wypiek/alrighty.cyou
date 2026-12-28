@@ -58,6 +58,10 @@ public/icons/       one single-colour SVG for each site
 Presets are in `src/lib/presets.ts`. One is just a set of values for these settings, and the first is what new
 pages start with.
 
+What buttons, cards and picture frames can be made of (glass, neon, denim, brushed steel and so on) is in
+`src/profile/materials.css`, one block each, drawn from the page's own colours so they work with any of them.
+The street map behind Bump is `startMap` in `src/profile/fx/background.ts`.
+
 To add a setting, put it in `doc.ts`, use it in `src/profile`, and give it a control in
 `src/dash/Editor.tsx`. Pages saved before it existed pick up the default.
 

@@ -2,13 +2,13 @@
 
 import { ChevronDown, Hand, Heart, Lock, Pause, Play, Power, QrCode, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BadgeIcon, BADGES } from "@/components/badge-icon";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { LiquidGlass } from "@/components/ui/liquid-glass";
 import { Mark } from "@/site/Mark";
 import { bottomOf, floor, wantsWhite } from "./tone";
-import type { Doc, LinkT } from "@/lib/doc";
+import { hasFace, type Doc, type LinkT } from "@/lib/doc";
 import { iconColor, linkUrl, platform, safeUrl } from "@/lib/platforms";
 import { CANVAS_EFFECTS, startBackground } from "./fx/background";
 import { startPointer } from "./fx/pointer";
@@ -16,6 +16,7 @@ import { useAudio, useLive, useNow, useTyped, type Audio, type LiveCard } from "
 import { Name } from "./Name";
 import { Glyph, Widget } from "./Widgets";
 import "./profile.css";
+import "./materials.css";
 
 export type Info = { handle: string; uid: number; created: number; views: number; badges: string[] };
 type Mode = "live" | "preview";
@@ -59,7 +60,7 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
     "--glow": doc.glow.color, "--g-name": `${doc.glow.name * 0.22}px`, "--g-icon": `${doc.glow.icons * 0.16}px`, "--g-badge": `${doc.glow.badges * 0.14}px`, "--g-ava": `${doc.glow.avatar * 0.5}px`,
     "--name-font": fontStack(doc.font.nameFamily), "--name-w": doc.font.weight === "bold" ? 700 : 400,
     "--cap": doc.color.cap, "--cap-t": doc.color.capText, "--plate": doc.color.plate, "--hover": doc.color.hover, "--hover-t": doc.color.hoverText,
-    "--wbg": L.button === "key" ? doc.color.cap : doc.color.swap ? doc.color.accent : mixin(doc.color.text, 7), "--wt": L.button === "key" ? doc.color.capText : doc.color.swap ? inkOn(doc.color.accent) : doc.color.text,
+    "--wbg": hasFace(L.button) ? doc.color.cap : L.button !== "flat" ? "transparent" : doc.color.swap ? doc.color.accent : mixin(doc.color.text, 7), "--wt": hasFace(L.button) ? doc.color.capText : L.button === "flat" && doc.color.swap ? inkOn(doc.color.accent) : doc.color.text,
     fontFamily: fontStack(doc.font.family),
     cursor: doc.cursor.image ? `url("${doc.cursor.image}"), auto` : undefined,
   } as CSSProperties;
@@ -72,8 +73,9 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
   const Body = { card: CardLayout, tabs: TabsLayout, bare: BareLayout, banner: BannerLayout, folio: FolioLayout }[L.kind];
 
   return (
-    <div className="pf" data-live={mode === "live" || undefined} data-buttons={L.button} data-layout={L.kind} data-align={L.align} data-place={L.place} data-cursor={doc.cursor.image ? "" : undefined} data-open={open || undefined} style={style}>
+    <div className="pf" data-live={mode === "live" || undefined} data-buttons={L.button} data-frame={L.frame === "none" ? undefined : L.frame} data-layout={L.kind} data-align={L.align} data-place={L.place} data-cursor={doc.cursor.image ? "" : undefined} data-open={open || undefined} style={style}>
       {doc.font.custom && <style>{`@font-face{font-family:"pf-custom";src:url("${doc.font.custom}");font-display:swap}`}</style>}
+      {(L.button === "chalk" || doc.card.finish === "board") && <svg width="0" height="0" className="pf-defs" aria-hidden><filter id="pf-rough" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" result="d" /><feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.4" result="m" /><feComposite in="d" in2="m" operator="in" /></filter></svg>}
       <Stage bg={doc.bg} still={still} open={open} />
       {/* remount on opening, so the entrance plays when there is someone to see it */}
       <main key={`${open}-${doc.enter.entrance}`} className="pf-main" data-entrance={open ? doc.enter.entrance : undefined} inert={!open || undefined}>
@@ -92,6 +94,9 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
   );
 }
 
+const SURFACES = new Set(["grid", "denim", "brick", "steel", "wood", "slate"]);
+/** White on a brand's own colour as long as it can be made out, which is how brands do it. */
+const brandInk = (hex: string) => (wantsWhite(hex, 0.3) ? "#ffffff" : "#14191a");
 const inkOn = (hex: string) => (wantsWhite(hex) ? "#ffffff" : "#14191a");
 
 /** The small link home under every page, white or dark to suit whatever is behind it. */
@@ -167,8 +172,8 @@ function Stage({ bg, still, open }: { bg: Doc["bg"]; still: boolean; open: boole
   const drawn = CANVAS_EFFECTS.has(bg.effect);
   useEffect(() => {
     if (!canvas.current || !drawn) return;
-    return startBackground(canvas.current, { effect: bg.effect, color: bg.effectColor, amount: bg.amount, speed: bg.speed, still });
-  }, [bg.effect, bg.effectColor, bg.amount, bg.speed, still, drawn]);
+    return startBackground(canvas.current, { light: !wantsWhite(bg.color), effect: bg.effect, color: bg.effectColor, amount: bg.amount, speed: bg.speed, still });
+  }, [bg.effect, bg.effectColor, bg.color, bg.amount, bg.speed, still, drawn]);
   useEffect(() => {
     if (!bg.drift || still) return;
     const move = (e: PointerEvent) => layer.current?.style.setProperty("translate", `${(0.5 - e.clientX / innerWidth) * 26}px ${(0.5 - e.clientY / innerHeight) * 26}px`);
@@ -185,6 +190,7 @@ function Stage({ bg, still, open }: { bg: Doc["bg"]; still: boolean; open: boole
       </div>
       {bg.dim > 0 && <div className="pf-dim" style={{ opacity: bg.dim / 100 }} />}
       {drawn && <canvas key={bg.effect + bg.effectColor} ref={canvas} />}
+      {SURFACES.has(bg.effect) && <div className="pf-surface" data-kind={bg.effect} style={{ "--fx": bg.effectColor, opacity: 0.25 + (bg.amount / 100) * 0.75 } as CSSProperties} />}
       {(bg.effect === "scanlines" || bg.effect === "grain") && <div className={`pf-${bg.effect}`} style={{ "--fx": bg.effectColor, opacity: 0.15 + (bg.amount / 100) * 0.7, animationDuration: bg.effect === "grain" ? `${70 / bg.speed}s` : `${600 / bg.speed}s` } as CSSProperties} />}
     </div>
   );
@@ -245,24 +251,43 @@ function Share({ handle }: { handle: string }) {
 
 type Parts = { doc: Doc; info: Info; audio: Audio; presence: LiveCard | null; go: (l: LinkT) => void; say: (s: string) => void };
 
-function Panel({ doc, children, className = "", bare }: { doc: Doc; children: ReactNode; className?: string; bare?: boolean }) {
+/** The page's own address as a code to scan, on tickets and receipts. */
+function Scan({ handle }: { handle: string }) {
+  const [svg, setSvg] = useState("");
+  useEffect(() => { void import("uqr").then((m) => setSvg(m.renderSVG(`${location.origin}/${handle}`, { border: 0 }))); }, [handle]);
+  return <span className="pf-scan" aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+/** `info` is given to the panel with the name on it, which carries whatever a finish prints about the page. */
+function Panel({ doc, info, children, className = "" }: { doc: Doc; info?: Info; children: ReactNode; className?: string }) {
   const c = doc.card;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !c.tilt || matchMedia("(prefers-reduced-motion: reduce), (hover: none)").matches) return;
+    if (!el || (!c.tilt && c.finish !== "foil") || matchMedia("(prefers-reduced-motion: reduce), (hover: none)").matches) return;
     const move = (e: PointerEvent) => {
       const b = el.getBoundingClientRect();
       const x = Math.max(-1, Math.min(1, (e.clientX - b.left - b.width / 2) / (innerWidth / 2)));
       const y = Math.max(-1, Math.min(1, (e.clientY - b.top - b.height / 2) / (innerHeight / 2)));
-      el.style.transform = `perspective(1100px) rotateX(${-y * c.tilt}deg) rotateY(${x * c.tilt}deg)`;
+      el.style.setProperty("--mx", String((x + 1) / 2));
+      el.style.setProperty("--my", String((y + 1) / 2));
+      if (c.tilt) el.style.transform = `perspective(1100px) rotateX(${-y * c.tilt}deg) rotateY(${x * c.tilt}deg)`;
     };
     addEventListener("pointermove", move, { passive: true });
     return () => { removeEventListener("pointermove", move); el.style.transform = ""; };
-  }, [c.tilt]);
-  if (!c.show && !bare) return <div className={`pf-panel pf-in ${className}`} data-none><div className="pf-inner">{children}</div></div>;
+  }, [c.tilt, c.finish]);
+  if (!c.show) return <div className={`pf-panel pf-in ${className}`} data-none><div className="pf-inner">{children}</div></div>;
   const fill = c.gradient ? `linear-gradient(${c.angle}deg, ${mixin(c.color, c.opacity)}, ${mixin(c.color2, c.opacity)})` : mixin(c.color, c.opacity);
   const shell: CSSProperties = { borderRadius: "var(--r)", boxShadow: c.shadow ? `0 ${c.shadow * 0.3}px ${c.shadow * 0.9}px -${c.shadow * 0.16}px rgb(0 0 0 / ${c.shadow * 0.008})` : undefined };
+  const finish = className === "pf-slim" && c.finish !== "none" ? "slim" : c.finish;
+  const foil = finish === "foil" && <span className="pf-foil" />;
+  const top = finish === "window" ? <div className="pf-bar" aria-hidden><b>{info ? `${info.handle}` : ""}</b><i data-k="min" /><i data-k="max" /><i data-k="shut" /></div>
+    : finish === "ticket" && info ? <div className="pf-strip" aria-hidden><span>alrighty.cyou</span><span>/{info.handle}</span></div> : null;
+  const foot = !info ? null
+    : finish === "ticket" ? <div className="pf-stub" aria-hidden><span><small>Name</small><b>{doc.name || info.handle}</b></span><span><small>Page</small><b>/{info.handle}</b></span><Scan handle={info.handle} /></div>
+    : finish === "receipt" ? <div className="pf-till" aria-hidden><Scan handle={info.handle} /><span>alrighty.cyou/{info.handle}</span></div>
+    : finish === "sheet" ? <div className="pf-block" aria-hidden><span><small>Drawn by</small>{doc.name || info.handle}</span><span><small>Page</small>/{info.handle}</span></div>
+    : null;
   const edge = c.border > 0 && <span className="pf-edge" style={{ borderWidth: c.border, borderColor: mixin(c.borderColor, c.borderOpacity) }} />;
   const width = Math.max(1.5, c.border);
   const beam =
@@ -271,10 +296,10 @@ function Panel({ doc, children, className = "", bare }: { doc: Doc; children: Re
     : c.borderFx === "rainbow" || c.borderFx === "pulse" ? <span className={`pf-edge-${c.borderFx}`} style={{ padding: width, "--e1": c.borderFxColor, "--e2": c.borderFxColor2 } as CSSProperties} />
     : null;
   return (
-    <div ref={ref} className={`pf-panel pf-in ${className}`} style={shell}>
+    <div ref={ref} className={`pf-panel pf-in ${className}`} data-finish={finish === "none" ? undefined : finish} style={{ ...shell, "--card": c.color, "--edge": c.borderColor } as CSSProperties}>
       {c.glass
-        ? <LiquidGlass className="pf-shell" frost={Math.min(6, c.blur / 8)} tint={fill}><div className="pf-inner">{children}</div></LiquidGlass>
-        : <div className="pf-shell" style={{ background: fill, backdropFilter: c.blur ? `blur(${c.blur}px)` : undefined, WebkitBackdropFilter: c.blur ? `blur(${c.blur}px)` : undefined }}><div className="pf-inner">{children}</div></div>}
+        ? <LiquidGlass className="pf-shell" frost={Math.min(6, c.blur / 8)} tint={fill}>{foil}{top}<div className="pf-inner">{children}</div>{foot}</LiquidGlass>
+        : <div className="pf-shell" style={{ background: fill, backdropFilter: c.blur ? `blur(${c.blur}px)` : undefined, WebkitBackdropFilter: c.blur ? `blur(${c.blur}px)` : undefined }}>{foil}{top}<div className="pf-inner">{children}</div>{foot}</div>}
       {edge}
       {beam}
     </div>
@@ -289,7 +314,18 @@ function Ava({ doc, info, presence }: Parts) {
     <span className="pf-ava">
       {src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : <span className="pf-initial">{[...(doc.name || info.handle)][0]?.toUpperCase()}</span>}
       {doc.discord.decoration && presence?.decoration && <img className="pf-deco" src={presence.decoration} alt="" referrerPolicy="no-referrer" />}
+      {doc.layout.frame === "orbit" && <Orbit word={info.handle} />}
     </span>
+  );
+}
+/** The handle, running round the picture. */
+function Orbit({ word }: { word: string }) {
+  const id = useId(), one = `${word} • `, n = Math.max(2, Math.round(46 / one.length));
+  return (
+    <svg className="pf-orbit" viewBox="0 0 200 200" aria-hidden>
+      <path id={id} d="M100 14a86 86 0 1 1-.01 0" fill="none" />
+      <text><textPath href={`#${id}`} textLength="536" lengthAdjust="spacing">{one.repeat(n)}</textPath></text>
+    </svg>
   );
 }
 function Badges({ doc, info }: Parts) {
@@ -343,11 +379,12 @@ function Facts({ doc, info }: Parts) {
 
 function LinkItem({ l, doc, go, say, row }: { l: LinkT; row?: boolean } & Pick<Parts, "doc" | "go" | "say">) {
   const p = platform(l.platform), url = linkUrl(l), copies = l.copy || !url;
-  const color = l.color || (row && l.bright ? "currentColor" : row && doc.layout.button === "key" && doc.color.mono ? "currentColor" : doc.color.mono ? doc.color.icon : iconColor(l.platform));
+  const color = l.color || (row && l.bright ? "currentColor" : row && doc.layout.button !== "flat" && doc.color.mono ? "currentColor" : doc.color.mono ? doc.color.icon : iconColor(l.platform));
   const label = l.label || p.label;
   const icon = l.icon ? <img src={l.icon} alt="" className="pf-own" /> : <Glyph id={p.id} color={color} />;
-  const inner = <>{icon}{row && <span className="pf-row-label">{label}{(l.note || (copies && l.value !== label)) && <small>{l.note || l.value}</small>}</span>}</>;
-  const common = { className: row ? "pf-row" : "pf-icon", "data-bright": (row && l.bright) || undefined, "data-glow": l.glow || undefined, "data-tip": row ? undefined : copies ? `${label}: ${l.value}` : label, "aria-label": copies ? `Copy ${label}` : label };
+  const inner = <>{row ? <span className="pf-chip">{icon}</span> : icon}{row && <span className="pf-row-label">{label}{(l.note || (copies && l.value !== label)) && <small>{l.note || l.value}</small>}</span>}</>;
+  const own = l.color || iconColor(l.platform);
+  const common = { style: { "--ic": own, "--ic-t": brandInk(own) } as CSSProperties, className: row ? "pf-row" : "pf-icon", "data-bright": (row && l.bright) || undefined, "data-glow": l.glow || undefined, "data-tip": row ? undefined : copies ? `${label}: ${l.value}` : label, "aria-label": copies ? `Copy ${label}` : label };
   if (copies) return <button {...common} onClick={() => { go(l); navigator.clipboard?.writeText(l.value).then(() => say(`Copied ${label}`), () => say(l.value)); }}>{inner}</button>;
   return <a {...common} href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={() => go(l)}>{inner}</a>;
 }
@@ -394,7 +431,7 @@ const Banner = ({ doc }: Parts) => (doc.banner ? <div className="pf-banner" styl
 
 function CardLayout(p: Parts) {
   return (
-    <Panel doc={p.doc} className="pf-card">
+    <Panel doc={p.doc} info={p.info} className="pf-card">
       <Banner {...p} />
       <div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>
     </Panel>
@@ -407,7 +444,7 @@ function TabsLayout(p: Parts) {
   const at = has ? tab : "links";
   return (
     <>
-      <Panel doc={p.doc} className="pf-tabs">
+      <Panel doc={p.doc} info={p.info} className="pf-tabs">
         <div className="pf-stack">
           <div className="pf-side"><Ava {...p} /><div><Head {...p} /><Bio {...p} /><Badges {...p} /></div></div>
           {has && (
@@ -428,7 +465,7 @@ function BareLayout(p: Parts) {
 }
 function BannerLayout(p: Parts) {
   return (
-    <Panel doc={p.doc} className="pf-wide">
+    <Panel doc={p.doc} info={p.info} className="pf-wide">
       <div className="pf-banner" style={p.doc.banner ? { backgroundImage: `url("${p.doc.banner}")` } : { background: `linear-gradient(100deg, ${p.doc.color.accent}, ${p.doc.bg.color2})` }} />
       <div className="pf-stack" data-banner="">
         <div className="pf-lead"><Ava {...p} /><Facts {...p} /></div>
@@ -447,7 +484,7 @@ function FolioLayout(p: Parts) {
   return (
     <div className="pf-folio">
       <div>
-        <Panel doc={p.doc}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
+        <Panel doc={p.doc} info={p.info}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
         {f.skills.filter(Boolean).length > 0 && <Panel doc={p.doc}><div className="pf-stack"><h2>Skills</h2><ul className="pf-skills">{f.skills.filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}</ul></div></Panel>}
       </div>
       <div>

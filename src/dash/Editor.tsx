@@ -3,7 +3,7 @@
 import { Plus, RotateCcw, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BADGE_ART, BadgeIcon, BADGES } from "@/components/badge-icon";
-import { BG_EFFECTS, BORDER_FX, CLICK_EFFECTS, CURSOR_EFFECTS, ENTER_ICONS, ENTRANCES, FONTS, JOINED, NAME_EFFECTS, newId, Link as LinkSchema, Widget as WidgetSchema, Track as TrackSchema, Project as ProjectSchema, Custom as CustomSchema, type LinkT, type WidgetT } from "@/lib/doc";
+import { BG_EFFECTS, BUTTONS, FINISHES, FRAMES, hasFace, BORDER_FX, CLICK_EFFECTS, CURSOR_EFFECTS, ENTER_ICONS, ENTRANCES, FONTS, JOINED, NAME_EFFECTS, newId, Link as LinkSchema, Widget as WidgetSchema, Track as TrackSchema, Project as ProjectSchema, Custom as CustomSchema, type LinkT, type WidgetT } from "@/lib/doc";
 import { linkUrl, platform, PLATFORMS } from "@/lib/platforms";
 import type { Doc } from "@/lib/doc";
 import { applyPreset, PRESETS, presetOf } from "@/lib/presets";
@@ -308,6 +308,7 @@ function Layout() {
       <Group title="Sizes">
         <Range label="Width" value={l.width} min={320} max={960} step={10} unit=" px" set={(v) => put({ width: v })} />
         <Range label="Spacing" value={l.gap} min={4} max={32} unit=" px" set={(v) => put({ gap: v })} />
+        <Tiles label="Picture frame" value={l.frame} set={(v) => put({ frame: v as never })} options={opts(FRAMES, { orbit: "Name running round", pin: "Map pin", photo: "Taped photo", bezel: "Metal ring" })} />
         <Range label="Picture size" value={l.avatarSize} min={48} max={200} step={2} unit=" px" set={(v) => put({ avatarSize: v })} />
         <Range label="Picture roundness" value={l.avatarRadius} max={50} unit="%" set={(v) => put({ avatarRadius: v })} />
         <Range label="Icon size" value={l.iconSize} min={16} max={48} unit=" px" set={(v) => put({ iconSize: v })} />
@@ -336,7 +337,7 @@ function Background() {
         {b.gradient && <Range label="Angle" value={b.angle} max={360} unit="°" set={(v) => put({ angle: v })} />}
       </Group>
       <Group title="Effect">
-        <Tiles label="Background effect" value={b.effect} set={(v) => put({ effect: v as never })} options={opts(BG_EFFECTS, { rays: "Side rays" })} />
+        <Tiles label="Background effect" value={b.effect} set={(v) => put({ effect: v as never })} options={opts(BG_EFFECTS, { rays: "Side rays", map: "Live map", grid: "Graph paper", brick: "Brick wall", steel: "Brushed steel" })} />
         {b.effect !== "none" && <><Color label="Effect colour" value={b.effectColor} set={(v) => put({ effectColor: v })} /><Range label="Amount" value={b.amount} min={5} unit="%" set={(v) => put({ amount: v })} /><Range label="Speed" value={b.speed} min={10} max={200} unit="%" set={(v) => put({ speed: v })} /></>}
       </Group>
     </>
@@ -350,6 +351,7 @@ function CardPanel() {
     <>
       <Group title="Surface" note={doc.layout.kind === "bare" ? "The Bare layout has no card, so these only show on the others." : undefined}>
         <Toggle label="Show the card" on={c.show} set={(v) => put({ show: v })} />
+        <Tiles label="Made of" value={c.finish} set={(v) => put({ finish: v as never })} options={opts(FINISHES, { none: "Plain", foil: "Foil trading card", window: "Old desktop window", ink: "Comic panel", steel: "Brushed steel", board: "Framed board", sheet: "Drawing sheet" })} />
         <Two><Color label={c.gradient ? "From" : "Colour"} value={c.color} set={(v) => put({ color: v })} />{c.gradient && <Color label="To" value={c.color2} set={(v) => put({ color2: v })} />}</Two>
         <Toggle label="Gradient" on={c.gradient} set={(v) => put({ gradient: v })} />
         {c.gradient && <Range label="Angle" value={c.angle} max={360} unit="°" set={(v) => put({ angle: v })} />}
@@ -388,10 +390,12 @@ function TypePanel() {
         {doc.layout.button === "flat" && <Toggle label="Fill boxes with the accent" note="Buttons, widgets and the player" on={c.swap} set={(v) => set("color", { swap: v })} />}
       </Group>
       <Group title="Buttons">
-        <Seg label="Style" value={doc.layout.button} set={(v) => set("layout", { button: v as never })} options={[["key", "Keys that press"], ["flat", "Flat"]]} />
-        {doc.layout.button === "key" && <><Two><Color label="Key" value={c.cap} set={(v) => set("color", { cap: v })} /><Color label="Lettering" value={c.capText} set={(v) => set("color", { capText: v })} /></Two>
-          <Color label="Plate underneath" value={c.plate} set={(v) => set("color", { plate: v })} />
-          <Two><Color label="Key, pointed at" value={c.hover} set={(v) => set("color", { hover: v })} /><Color label="Lettering, pointed at" value={c.hoverText} set={(v) => set("color", { hoverText: v })} /></Two></>}
+        <Tiles label="Made of" value={doc.layout.button} set={(v) => set("layout", { button: v as never })} options={opts(BUTTONS, { key: "Keys that press", frost: "Frosted glass", gloss: "Moulded plastic", sticker: "Stickers", tape: "Label tape", stub: "Tickets", bevel: "Old desktop", patch: "Stitched patches", ink: "Comic ink", rack: "Rack switches", neon: "Neon tubes", draft: "Drafting lines", print: "Till roll" })} />
+        {hasFace(doc.layout.button) && <><Two><Color label="Button" value={c.cap} set={(v) => set("color", { cap: v })} /><Color label="Lettering" value={c.capText} set={(v) => set("color", { capText: v })} /></Two>
+          {["key", "gloss", "patch", "ink", "rack"].includes(doc.layout.button) && <Color label={doc.layout.button === "key" ? "Plate underneath" : doc.layout.button === "rack" ? "Lamp" : doc.layout.button === "patch" ? "Thread" : "Edge and shadow"} value={c.plate} set={(v) => set("color", { plate: v })} />}</>}
+          {!hasFace(doc.layout.button) && doc.layout.button !== "flat" && <Two><Color label="Lines" value={c.plate} set={(v) => set("color", { plate: v })} />{doc.layout.button === "neon" && <Color label="Every other one" value={c.hover} set={(v) => set("color", { hover: v })} />}</Two>}
+          {doc.layout.button === "patch" && <Two><Color label="Second patch" value={c.hover} set={(v) => set("color", { hover: v })} /><Color label="Its lettering" value={c.hoverText} set={(v) => set("color", { hoverText: v })} /></Two>}
+          {doc.layout.button === "key" && <><Two><Color label="Key, pointed at" value={c.hover} set={(v) => set("color", { hover: v })} /><Color label="Lettering, pointed at" value={c.hoverText} set={(v) => set("color", { hoverText: v })} /></Two></>}
         <Range label="Roundness" value={doc.layout.buttonRadius} max={32} unit=" px" set={(v) => set("layout", { buttonRadius: v })} />
       </Group>
       <Group title="Glow">
@@ -420,7 +424,7 @@ function Effects() {
   return (
     <>
       <Group title="Name">
-        <Tiles label="Name effect" value={n.kind} set={(v) => set("nameFx", { kind: v as never })} options={opts(NAME_EFFECTS)} render={(v, l) => <><span className="fx-name" style={{ background: doc.bg.color, color: doc.color.text }}><Name text={sample} fx={{ ...n, kind: v as never }} /></span><small>{l}</small></>} />
+        <Tiles label="Name effect" value={n.kind} set={(v) => set("nameFx", { kind: v as never })} options={opts(NAME_EFFECTS, { extrude: "3D letters", diecut: "Sticker", tape: "Label tape", display: "Display" })} render={(v, l) => <><span className="fx-name" style={{ background: doc.bg.color, color: doc.color.text }}><Name text={sample} fx={{ ...n, kind: v as never }} /></span><small>{l}</small></>} />
         {n.kind !== "none" && <Two><Color label="First colour" value={n.color} set={(v) => set("nameFx", { color: v })} /><Color label="Second colour" value={n.color2} set={(v) => set("nameFx", { color2: v })} /></Two>}
         <Toggle label="Show @handle under the name" on={n.at} set={(v) => set("nameFx", { at: v })} />
       </Group>

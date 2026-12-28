@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { hasFace } from "@/lib/doc";
 import { platform } from "@/lib/platforms";
 import { picture } from "@/server/picture";
 import { docOf, userByHandle } from "@/server/store";
@@ -31,7 +32,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ handle: st
   const name = plainText(d.name) || user.handle, size = name.length > 22 ? 58 : name.length > 12 ? 70 : 88;
   const line = plainText([d.occupation, d.location].filter(Boolean).join(", ") || d.bio.lines.find(Boolean)?.slice(0, 80) || "");
   const keys = d.links.filter((l) => !l.hidden && l.value.trim()).sort((a, b) => +b.button - +a.button).slice(0, 4);
-  const raised = d.layout.button === "key", round = Math.min(d.layout.buttonRadius * 1.4, 40), corner = (d.layout.avatarRadius / 100) * 150;
+  const raised = hasFace(d.layout.button), round = Math.min(d.layout.buttonRadius * 1.4, 40), corner = (d.layout.avatarRadius / 100) * 150;
   return new ImageResponse(
     (
       <div style={{ width: 1200, height: 630, display: "flex", position: "relative", backgroundColor: d.bg.color, ...(d.bg.gradient && { backgroundImage: base }), fontFamily: "Rubik latin, Rubik latin-ext, Rubik cyrillic", fontWeight: 700, color: ink }}>

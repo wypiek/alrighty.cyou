@@ -22,11 +22,19 @@ export const LAYOUTS = ["card", "tabs", "bare", "banner", "folio"] as const;
 export const BG_EFFECTS = [
   "none", "rain", "snow", "stars", "fireflies", "petals", "bubbles", "dust",
   "aurora", "plasma", "dither", "rays", "scanlines", "grain",
+  "map", "grid", "halftone", "denim", "brick", "steel", "wood", "slate",
 ] as const;
 export const NAME_EFFECTS = [
   "none", "gradient", "shine", "rainbow", "sparkle", "rainbow-sparkle", "chrome", "typewriter",
   "shuffle", "decrypt", "flicker", "fuzzy", "squiggle", "wave", "glitch",
+  "extrude", "outline", "diecut", "tape", "display",
 ] as const;
+/** What buttons are made of. The first two are the plain ones. */
+export const BUTTONS = ["key", "flat", "frost", "gloss", "sticker", "tape", "stub", "bevel", "patch", "ink", "rack", "neon", "chalk", "draft", "print"] as const;
+/** Buttons with a face of their own use the button colours. The rest are drawn straight onto what is behind them. */
+export const hasFace = (b: string) => !["flat", "neon", "chalk", "draft", "print"].includes(b);
+export const FINISHES = ["none", "plastic", "foil", "ticket", "receipt", "window", "cloth", "ink", "steel", "board", "sheet"] as const;
+export const FRAMES = ["none", "sticker", "orbit", "pin", "photo", "stitched", "bezel"] as const;
 export const CURSOR_EFFECTS = ["none", "dots", "comet", "sparkle", "bubbles", "snow", "ring", "ghost"] as const;
 export const CLICK_EFFECTS = ["none", "ripple", "burst", "hearts", "confetti", "sparks"] as const;
 export const ENTRANCES = ["none", "fade", "pop", "rise", "blur", "swing", "unfold"] as const;
@@ -40,6 +48,7 @@ export const FONTS = [
   ["comic-neue", "Comic Neue"], ["caveat", "Caveat"], ["permanent-marker", "Marker"], ["fraunces", "Fraunces"],
   ["playfair-display", "Playfair"], ["instrument-serif", "Instrument Serif"], ["special-elite", "Typewriter"],
   ["jetbrains-mono", "JetBrains Mono"], ["vt323", "VT323"], ["silkscreen", "Silkscreen"],
+  ["sofia-sans-extra-condensed", "Sofia Condensed"], ["bangers", "Bangers"], ["cabin-sketch", "Cabin Sketch"], ["tilt-neon", "Tilt Neon"], ["doto", "Doto"],
   ["press-start-2p", "Press Start"], ["pirata-one", "Pirata"], ["rubik-glitch", "Rubik Glitch"], ["custom", "Your own"],
 ] as const;
 export const WIDGETS = [
@@ -105,7 +114,8 @@ export const Doc = section({
     iconSize: num(16, 48, 26),
     gap: num(4, 32, 14),
     buttonRadius: num(0, 32, 16),
-    button: pick(["key", "flat"], "key"), // a cap on a plate that presses down, or a plain box
+    button: pick(BUTTONS, "key"),
+    frame: pick(FRAMES, "none"), // around the profile picture
     first: pick(["links", "widgets"], "links"),
   }),
   bg: section({
@@ -132,6 +142,7 @@ export const Doc = section({
     opacity: num(0, 100, 100),
     blur: num(0, 60, 0),
     glass: flag(false),
+    finish: pick(FINISHES, "none"),
     radius: num(0, 60, 26),
     padding: num(12, 56, 30),
     border: num(0, 8, 2),

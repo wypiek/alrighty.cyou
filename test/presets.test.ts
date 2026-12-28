@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseDoc } from "../src/lib/doc.ts";
+import { hasFace, parseDoc } from "../src/lib/doc.ts";
 import { applyPreset, newDoc, PRESETS, presetOf } from "../src/lib/presets.ts";
 
 const lum = (c: number[]) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -34,11 +34,13 @@ test("new pages start in Nocturne", () => {
 
 test("every preset is easy to read", () => {
   for (const p of PRESETS) {
-    const d = parseDoc(p.look), card = d.layout.kind !== "bare" && d.card.show ? d.card.opacity / 100 : 0;
-    for (const under of d.bg.gradient ? [d.bg.color, d.bg.color2] : [d.bg.color]) {
-      const back = rgb(under).map((v, i) => v + (rgb(d.card.color)[i] - v) * card);
-      for (const ink of [d.color.text, d.color.muted]) assert.ok(contrast(rgb(ink), back) >= 4.5, `${p.id} ${ink} on ${back}`);
+    const d = parseDoc(p.look);
+    // Someone can wear a preset and then pick a layout with a card, or one without.
+    for (const card of [1, 0]) for (const under of d.bg.gradient ? [d.bg.color, d.bg.color2] : [d.bg.color]) for (const top of d.card.gradient ? [d.card.color, d.card.color2] : [d.card.color]) {
+      const back = rgb(under).map((v, i) => v + (rgb(top)[i] - v) * card * (d.card.opacity / 100));
+      for (const [ink, least] of [[d.color.text, 4.5], [d.color.muted, card === Number(d.layout.kind !== "bare" && d.card.show) ? 4.5 : 3]] as const) assert.ok(contrast(rgb(ink), back) >= least, `${p.id} ${ink} on ${back}, ${contrast(rgb(ink), back).toFixed(2)}`);
     }
-    if (d.layout.button === "key") { assert.ok(contrast(rgb(d.color.capText), rgb(d.color.cap)) >= 4.5, p.id); assert.ok(contrast(rgb(d.color.hoverText), rgb(d.color.hover)) >= 4.5, p.id); }
+    if (hasFace(d.layout.button)) assert.ok(contrast(rgb(d.color.capText), rgb(d.color.cap)) >= 4.5, p.id);
+    if (d.layout.button === "key" || d.layout.button === "patch") { assert.ok(contrast(rgb(d.color.hoverText), rgb(d.color.hover)) >= 4.5, p.id); }
   }
 });

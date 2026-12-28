@@ -4,9 +4,9 @@ type RGB = [number, number, number];
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 const mix = (a: RGB, b: RGB, t: number) => a.map((v, i) => v + (b[i] - v) * t) as RGB;
 /** True when white lettering reads better than dark on this colour. */
-export const wantsWhite = (c: string | RGB) => {
+export const wantsWhite = (c: string | RGB, below = 0.18) => {
   const [r, g, b] = (typeof c === "string" ? rgb(c) : c).map((v) => (v / 255) ** 2.2);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.18;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b <= below;
 };
 
 /** The colour at the middle of the bottom edge, where the page's small print sits. `media` is what a picture or video shows there. */
