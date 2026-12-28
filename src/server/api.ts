@@ -1,5 +1,6 @@
 import "server-only";
 import { PIECES, type Piece } from "../lib/doc.ts";
+import * as a from "./admin.ts";
 import * as s from "./store.ts";
 import { live } from "./live.ts";
 import { LIMITS, type Slot } from "./media.ts";
@@ -143,6 +144,27 @@ const closed: Record<string, Closed> = {
   },
 };
 
+/** Everyone else is told there's nothing here. */
+const admin: Record<string, Closed> = {
+  "GET admin": ({ url }) => {
+    const show = url.searchParams.get("show") as a.Show;
+    return a.people(str(url.searchParams.get("q"), 60), a.SHOWS.includes(show) ? show : "all", Number(url.searchParams.get("page")));
+  },
+  "POST admin": ({ body, rest }, u) => {
+    const who = s.userById(Number(body.id));
+    if (!who) throw new Oops("That account is gone.", 404);
+    if (rest === "verify") a.verify(u.handle, who, body.on === true);
+    else if (rest === "badge") a.dropBadge(u.handle, who, str(body.badge, 40));
+    else if (rest === "suspend") a.suspend(u.handle, who, body.on === true ? str(body.reason, 200) : null);
+    else if (rest === "delete") {
+      if (str(body.handle).trim().toLowerCase() !== who.handle) throw new Oops("That isn't the name of this account, so nothing was deleted.");
+      a.erase(u.handle, who);
+      return { gone: true, log: a.log() };
+    } else throw new Oops("There's nothing here.", 404);
+    return { person: a.describe(who), log: a.log() };
+  },
+};
+
 async function fileIn(req: Request, slot: Slot) {
   const size = Number(req.headers.get("content-length"));
   if (!size || size > LIMITS[slot].max + 100_000) throw new Oops(`That file is over the ${Math.round(LIMITS[slot].max / 1048576)} MB limit.`, 413);
@@ -157,8 +179,8 @@ export async function handle(req: Request, path: string[]): Promise<Response> {
   const name = `${req.method} ${path[0]}`;
   const fail = (error: string, status: number) => Response.json({ error }, { status });
   try {
-    const own = Object.hasOwn(open, name), locked = Object.hasOwn(closed, name);
-    if (!own && !locked) return fail("There's nothing here.", 404);
+    const own = Object.hasOwn(open, name), locked = Object.hasOwn(closed, name), staff = Object.hasOwn(admin, name);
+    if (!own && !locked && !staff) return fail("There's nothing here.", 404);
     // Browsers name the page a request came from. Anything but our own is turned away.
     const from = req.headers.get("origin");
     if (req.method !== "GET" && name !== "POST upload" && from && new URL(from).host !== (req.headers.get("x-forwarded-host") ?? req.headers.get("host"))) return fail("That request came from another site.", 403);
@@ -171,8 +193,9 @@ export async function handle(req: Request, path: string[]): Promise<Response> {
     if (own) out = await open[name](ctx);
     else {
       const user = await me();
+      if (staff && !(user && a.isAdmin(user))) return fail("There's nothing here.", 404);
       if (!user) return fail("You've been signed out. Sign in and try again.", 401);
-      out = await closed[name](ctx, user);
+      out = await (staff ? admin : closed)[name](ctx, user);
     }
     return out instanceof Response ? out : Response.json(out && typeof out === "object" ? out : { ok: true });
   } catch (e) {

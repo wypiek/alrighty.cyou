@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, handle TEXT NOT NULL UNIQUE, password TEXT NOT NULL, recovery TEXT NOT NULL,
   created INTEGER NOT NULL, doc TEXT NOT NULL, updated INTEGER NOT NULL, views INTEGER NOT NULL DEFAULT 0,
   board INTEGER NOT NULL DEFAULT 1, totp TEXT, codes TEXT, api TEXT UNIQUE,
-  embed TEXT NOT NULL DEFAULT '{}', staff INTEGER NOT NULL DEFAULT 0);
+  embed TEXT NOT NULL DEFAULT '{}', staff INTEGER NOT NULL DEFAULT 0,
+  verified INTEGER NOT NULL DEFAULT 0, developer INTEGER NOT NULL DEFAULT 0, suspended TEXT);
 CREATE INDEX IF NOT EXISTS users_views ON users (board, views DESC);
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
@@ -35,13 +36,21 @@ CREATE TABLE IF NOT EXISTS hits (
   n INTEGER NOT NULL, PRIMARY KEY (user, day, kind, key)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS seen (day TEXT NOT NULL, mark TEXT NOT NULL, PRIMARY KEY (day, mark)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS salts (day TEXT PRIMARY KEY, salt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS admin_log (at INTEGER NOT NULL, by TEXT NOT NULL, what TEXT NOT NULL, who TEXT NOT NULL);
 `;
+/** Columns that came after the first release, for databases made before them. */
+const LATER = ["verified INTEGER NOT NULL DEFAULT 0", "developer INTEGER NOT NULL DEFAULT 0", "suspended TEXT"];
 
 export type Db = ReturnType<typeof openDb>;
 
 export function openDb(path: string) {
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
+  const have = new Set(db.prepare("PRAGMA table_info(users)").all().map((c) => c.name));
+  for (const column of LATER) if (!have.has(column.split(" ")[0])) try { db.exec(`ALTER TABLE users ADD COLUMN ${column}`); } catch (e) {
+    // Another process got there between looking and adding.
+    if (!/duplicate column/.test(String(e))) throw e;
+  }
   const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
   const st = (sql: string) => {
     let s = cache.get(sql);

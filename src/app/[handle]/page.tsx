@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { ProfileView } from "@/profile/ProfileView";
-import { docOf, earnedBadges, findPage } from "@/server/store";
+import { docOf, earnedBadges, findPage, visible } from "@/server/store";
 
 type P = { params: Promise<{ handle: string }> };
-const find = cache((h: string) => findPage(decodeURIComponent(h)));
+const find = cache((h: string) => {
+  const hit = findPage(decodeURIComponent(h));
+  return hit && visible(hit.user) ? hit : null;
+});
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { handle } = await params;

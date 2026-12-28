@@ -9,12 +9,13 @@ import { Brand } from "@/site/Brand";
 import { usePage } from "./context";
 import { SECTIONS, type Section } from "./sections";
 
-const TABS = [["/dash/edit/profile", "My page"], ["/dash", "Numbers"], ["/dash/templates", "Templates"], ["/dash/files", "Files"], ["/dash/pastes", "Pastes"], ["/dash/account", "Account"]] as const;
+const TABS: string[][] = [["/dash/edit/profile", "My page"], ["/dash", "Numbers"], ["/dash/templates", "Templates"], ["/dash/files", "Files"], ["/dash/pastes", "Pastes"], ["/dash/account", "Account"]];
+const ADMIN = ["/dash/admin", "Admin"];
 
 const GROUPS: [string, Section[]][] = [["What’s on it", ["profile", "links", "widgets", "music", "badges"]], ["How it looks", ["presets", "layout", "background", "card", "type", "effects"]], ["Coming in", ["enter", "preview"]]];
 const ICONS: Record<Section, typeof Link2> = { profile: UserRound, links: Link2, widgets: LayoutGrid, music: Music, badges: Award, presets: SwatchBook, layout: LayoutTemplate, background: Picture, card: AppWindow, type: Palette, effects: Sparkles, enter: DoorOpen, preview: Share2 };
 
-export function Shell({ accounts, children }: { accounts: string[]; children: ReactNode }) {
+export function Shell({ accounts, admin, children }: { accounts: string[]; admin: boolean; children: ReactNode }) {
   const path = usePathname(), router = useRouter(), editing = path.startsWith("/dash/edit/");
   const { info, dirty, saving, save, undo, attempt } = usePage();
   const menu = useRef<HTMLDetailsElement>(null);
@@ -30,7 +31,7 @@ export function Shell({ accounts, children }: { accounts: string[]; children: Re
     <div className="dash">
       <header className="dash-bar">
         <Brand />
-        <nav className="tray dash-tabs" aria-label="Dashboard">{TABS.map(([href, label]) => { const on = href === path || (editing && label === "My page"); return <Link key={href} href={href} aria-current={on ? "page" : undefined}>{label}</Link>; })}</nav>
+        <nav className="tray dash-tabs" aria-label="Dashboard">{(admin ? [...TABS, ADMIN] : TABS).map(([href, label]) => { const on = href === path || (editing && label === "My page"); return <Link key={href} href={href} aria-current={on ? "page" : undefined}>{label}</Link>; })}</nav>
         <div className="dash-end">
           {(editing || dirty) && <p className="dash-says" role="status" data-dirty={dirty || undefined}>{dirty ? "Not saved yet" : <><Check size={16} strokeWidth={3} aria-hidden />All saved</>}</p>}
           {dirty && <><button className="btn dash-undo" data-small onClick={undo}>Undo all</button><button className="btn" data-small data-main disabled={saving} onClick={() => void save()}>{saving ? "Saving" : "Save"}</button></>}

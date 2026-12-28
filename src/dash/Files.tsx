@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { call, upload } from "@/lib/client";
 import type { Embed, FileRow } from "@/server/store";
 import { usePage } from "./context";
-import { Color, Group, Text } from "./ui";
+import { Color, Group, offers, Text } from "./ui";
 
 const mb = (n: number) => (n >= 1073741824 ? `${+(n / 1073741824).toFixed(1)} GB` : n >= 1048576 ? `${+(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
 
@@ -40,7 +40,7 @@ export function Files({ files, embed: first, used, quota, hasKey }: { files: Fil
   return (
     <div className="plain">
       <div className="plain-head"><h1 className="big">Files</h1><button className="btn" data-main onClick={() => input.current?.click()}><Upload size={16} />Upload</button></div>
-      <input ref={input} type="file" multiple hidden accept="image/*,video/mp4,video/webm,audio/*" onChange={(e) => { void take(e.target.files); e.target.value = ""; }} />
+      <input ref={input} type="file" multiple hidden {...offers("host")} onChange={(e) => { void take(e.target.files); e.target.value = ""; }} />
       <p className="grp-note">Images, videos and sounds with a link you can paste anywhere. You’ve used {mb(used)} of {mb(quota)}.</p>
       <div className="tools">
         <input className="in" type="search" placeholder="Search by name" aria-label="Search files" value={q} onChange={(e) => setQ(e.target.value)} />

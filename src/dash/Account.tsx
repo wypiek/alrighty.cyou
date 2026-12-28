@@ -32,6 +32,7 @@ export function Account({ aliases, sessions, twoStep, max }: { aliases: string[]
       <div className="halves">
         <Group title="Your name" note={`You’re alrighty.cyou/${info.handle}. If you change it, the old name is free for anyone to take.`}>
           <form className="grid gap-3" onSubmit={form("rename", () => { location.reload(); })}>
+            {info.badges.includes("verified") && <p className="grp-note">Verified belongs to {info.handle}, so you’ll lose it if you change your name.</p>}
             <In name="handle" label="New name" auto="off" /><Pass /><Go>Change name</Go>
           </form>
         </Group>

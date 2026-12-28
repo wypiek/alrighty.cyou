@@ -60,6 +60,24 @@ docker compose run --rm --no-deps -T web tar czf - -C /data . > backup.tgz
 docker compose start
 ```
 
+## Verified, staff and developers
+
+Nobody can make these badges for themselves. They're given out on the server, from this folder (with `sudo`
+if Docker needs it):
+
+```sh
+./admin.sh verify <name>       # Verified badge
+./admin.sh staff <name>        # Staff badge and the admin panel
+./admin.sh developer <name>    # Developer badge and the admin panel
+./admin.sh list                # who has one
+```
+
+`unverify`, `unstaff` and `undeveloper` take them away again. The panel is at `/dash/admin`: finding people,
+verifying them, removing badges they made, and suspending or deleting accounts. It can't make more staff or
+developers, so someone who gets into a staff account can't either. Changing an account's name takes Verified away.
+
+What counts as a fake is in `src/lib/claims.ts`.
+
 ## Settings
 
 All optional, set as environment variables.
@@ -69,7 +87,6 @@ All optional, set as environment variables.
 | `ALRIGHTY_URL` | The public address, used in embeds and upload links | `https://alrighty.cyou` for embeds, the request's own host for uploads |
 | `ALRIGHTY_DATA` | Where accounts and files live | `./data` |
 | `ALRIGHTY_QUOTA_MB` | Storage for each account | 1024 |
-| `ALRIGHTY_STAFF` | Names that get the staff badge, with commas between | nobody |
 | `LASTFM_API_KEY` | Turns on the Last.fm widget | the widget says it isn't answering |
 | `GITHUB_TOKEN` | Lets the GitHub widget look up 5,000 people an hour; a token with no permissions is enough | 60 an hour |
 | `ALRIGHTY_INSECURE_COOKIE` | Set to `1` to sign in over plain HTTP with a production build | HTTPS only |

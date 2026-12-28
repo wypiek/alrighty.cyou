@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ct from "countries-and-timezones";
-import { applyPieces, assetsIn, handleProblem, lookOf, parseDoc, type Doc, type Piece } from "../lib/doc.ts";
+import { applyPieces, assetsIn, forgery, handleProblem, lookOf, parseDoc, type Doc, type Piece } from "../lib/doc.ts";
 import { newDoc } from "../lib/presets.ts";
 import { checkSecret, hashSecret, phrase, sha, shortId, token, totpOk, totpSecret } from "./crypto.ts";
 import { DATA, db } from "./db.ts";
@@ -14,6 +14,12 @@ export const MAX_ACCOUNTS = 3;
 export const ALIASES = 5;
 const QUOTA = Number(process.env.ALRIGHTY_QUOTA_MB ?? 1024) * 1048576;
 const EARLY = 1000;
+
+/** Whether the public can see what this account made. */
+export const visible = (u: User | null | undefined): u is User => !!u && u.suspended === null;
+const open = (u: User) => {
+  if (u.suspended !== null) throw new Oops(`This account has been suspended.${u.suspended ? ` Reason: ${u.suspended}` : ""}`, 403);
+};
 
 /** A problem worth showing to the person who caused it. */
 export class Oops extends Error {
@@ -27,6 +33,9 @@ export class Oops extends Error {
 export type User = {
   id: number; handle: string; password: string; recovery: string; created: number; doc: string; updated: number;
   views: number; board: number; totp: string | null; codes: string | null; api: string | null; embed: string; staff: number;
+  verified: number; developer: number;
+  /** Why the account was closed off, or null. */
+  suspended: string | null;
 };
 export type FileRow = { id: string; user: number; ext: string; mime: string; size: number; name: string; folder: string; hosted: number; created: number; views: number };
 export type Embed = { title: string; description: string; color: string };
@@ -70,6 +79,7 @@ export async function login(handle: string, password: string, code?: string) {
   const user = userByHandle(handle.trim());
   const ok = user ? await checkSecret(password, user.password) : (await hashSecret(password), false);
   if (!user || !ok) throw new Oops("That name and password don't match.", 401);
+  open(user);
   if (user.totp) {
     if (!code) return { user, needsCode: true };
     if (!totpOk(user.totp, code) && !spendCode(user, code)) throw new Oops("That code isn't right. Try the newest one.", 401);
@@ -89,6 +99,7 @@ export async function recover(handle: string, code: string, password: string) {
   const user = userByHandle(handle.trim());
   const ok = user ? await checkSecret(code.trim().toLowerCase(), user.recovery) : (await hashSecret(code), false);
   if (!user || !ok) throw new Oops("That name and recovery code don't match.", 401);
+  open(user);
   const next = phrase();
   const [p, r] = await Promise.all([hashSecret(password), hashSecret(next)]);
   db().run("UPDATE users SET password = ?, recovery = ?, totp = NULL, codes = NULL WHERE id = ?", p, r, user.id);
@@ -115,7 +126,8 @@ export function rename(user: User, handle: string) {
   must(own ? null : handleState(h));
   db().tx(() => {
     if (own) db().run("DELETE FROM aliases WHERE name = ?", h);
-    db().run("UPDATE users SET handle = ? WHERE id = ?", h, user.id);
+    // Verified was given to the old name, so it doesn't come along to a new one.
+    db().run("UPDATE users SET handle = ?, verified = 0 WHERE id = ?", h, user.id);
   });
 }
 export function deleteUser(user: User) {
@@ -151,7 +163,8 @@ export function sessionUser(t: string): User | null {
   const s = db().get<{ user: number; seen: number }>("SELECT user, seen FROM sessions WHERE token = ?", sha(t));
   if (!s || s.seen < Date.now() - SESSION_DAYS * DAY) return null;
   if (s.seen < Date.now() - 3600_000) db().run("UPDATE sessions SET seen = ? WHERE token = ?", Date.now(), sha(t));
-  return userById(s.user) ?? null;
+  const user = userById(s.user);
+  return visible(user) ? user : null;
 }
 export const closeSession = (t: string) => db().run("DELETE FROM sessions WHERE token = ?", sha(t));
 export const sessionsOf = (user: User, current: string) =>
@@ -170,6 +183,7 @@ function onlyOwn(user: User, doc: Doc): Doc {
   return parseDoc(JSON.parse(JSON.stringify(doc).replace(gone, '""')));
 }
 export function saveDoc(user: User, input: unknown): Doc {
+  must(forgery(input));
   const doc = onlyOwn(user, parseDoc(input));
   const body = JSON.stringify(doc);
   if (body.length > 200_000) throw new Oops("That's more than one page can hold. Trim some text or links.");
@@ -184,11 +198,13 @@ export function addAlias(user: User, name: string) {
 }
 export const dropAlias = (user: User, name: string) => db().run("DELETE FROM aliases WHERE user = ? AND name = ?", user.id, name);
 
-/** Badges come from what an account has done. None are for sale. */
+/** Badges come from what an account has done. None are for sale. The first three are given by hand: see admin.ts. */
 export function earnedBadges(user: User): string[] {
   const n = (sql: string) => db().get<{ n: number }>(sql, user.id)?.n ?? 0;
   const out: string[] = [];
-  if (user.staff || (process.env.ALRIGHTY_STAFF ?? "").split(",").includes(user.handle)) out.push("staff");
+  if (user.verified) out.push("verified");
+  if (user.developer) out.push("developer");
+  if (user.staff) out.push("staff");
   if (user.id <= EARLY) out.push("early");
   if (Date.now() - user.created > 365 * DAY) out.push("year");
   if (user.views >= 100) out.push("hundred");
@@ -216,7 +232,7 @@ export function saveFile(user: User, bytes: Buffer, name: string, slot: Slot, fo
     id, user.id, type.ext, type.mime, bytes.length, name.slice(0, 120) || "untitled", folder.slice(0, 40), slot === "host" ? 1 : 0, Date.now());
   return fileById(id)!;
 }
-export const fileById = (id: string) => db().get<FileRow>("SELECT * FROM files WHERE id = ?", id);
+export const fileById = (id: string) => db().get<FileRow>("SELECT f.* FROM files f JOIN users u ON u.id = f.user WHERE f.id = ? AND (f.hosted = 0 OR u.suspended IS NULL)", id);
 export const filesOf = (user: User) => db().all<FileRow>("SELECT * FROM files WHERE user = ? AND hosted = 1 ORDER BY created DESC", user.id);
 export const storage = (user: User) => ({ used: db().get<{ n: number }>("SELECT coalesce(sum(size),0) n FROM files WHERE user = ?", user.id)!.n, quota: QUOTA });
 export const moveFile = (user: User, id: string, folder: string, name: string) =>
@@ -240,12 +256,12 @@ export function newApiKey(user: User) {
   db().run("UPDATE users SET api = ? WHERE id = ?", sha(key), user.id);
   return key;
 }
-export const userByKey = (key: string) => db().get<User>("SELECT * FROM users WHERE api = ?", sha(key));
+export const userByKey = (key: string) => db().get<User>("SELECT * FROM users WHERE api = ? AND suspended IS NULL", sha(key));
 
 // ---- pastes ----
 
 export type Paste = { id: string; user: number; title: string; body: string; created: number; updated: number; views: number };
-export const pasteById = (id: string) => db().get<Paste>("SELECT * FROM pastes WHERE id = ?", id);
+export const pasteById = (id: string) => db().get<Paste>("SELECT p.* FROM pastes p JOIN users u ON u.id = p.user WHERE p.id = ? AND u.suspended IS NULL", id);
 export const pastesOf = (user: User) => db().all<Paste>("SELECT * FROM pastes WHERE user = ? ORDER BY updated DESC", user.id);
 export function savePaste(user: User, id: string | null, title: string, body: string) {
   if (!body.trim()) throw new Oops("There's nothing in that paste yet.");
@@ -267,7 +283,7 @@ export const seenPaste = (id: string) => db().run("UPDATE pastes SET views = vie
 type TemplateRow = { id: string; user: number; name: string; tags: string; visibility: string; doc: string; created: number; uses: number; handle: string };
 export type Template = { id: string; name: string; tags: string[]; visibility: "public" | "unlisted" | "private"; doc: Doc; created: number; uses: number; handle: string };
 const toTemplate = (r: TemplateRow): Template => ({ id: r.id, name: r.name, tags: JSON.parse(r.tags), visibility: r.visibility as Template["visibility"], doc: parseDoc(JSON.parse(r.doc)), created: r.created, uses: r.uses, handle: r.handle });
-const T = "SELECT t.*, u.handle FROM templates t JOIN users u ON u.id = t.user ";
+const T = "SELECT t.*, u.handle FROM templates t JOIN users u ON u.id = t.user AND u.suspended IS NULL ";
 export function templates(q = "", sort = "popular") {
   const like = `%${q.toLowerCase().replace(/[%_\\]/g, "\\$&")}%`;
   return db().all<TemplateRow>(`${T} WHERE t.visibility = 'public' AND (lower(t.name) LIKE ? ESCAPE '\\' OR t.tags LIKE ? ESCAPE '\\' OR u.handle LIKE ? ESCAPE '\\') ORDER BY ${sort === "new" ? "t.created" : "t.uses"} DESC, t.created DESC LIMIT 60`, like, like, like).map(toTemplate);
@@ -367,7 +383,7 @@ export function stats(user: User, span: number): Stats {
   return { days, views: sum("view", from, "9"), clicks: sum("click", from, "9"), prevViews: sum("view", before, from), prevClicks: sum("click", before, from), total: user.views, devices: top("device"), refs: top("ref"), countries: top("country"), links: top("click") };
 }
 export const leaderboard = () =>
-  db().all<User>("SELECT * FROM users WHERE board = 1 AND views > 0 ORDER BY views DESC, id LIMIT 100").map((u) => {
+  db().all<User>("SELECT * FROM users WHERE board = 1 AND views > 0 AND suspended IS NULL ORDER BY views DESC, id LIMIT 100").map((u) => {
     const d = docOf(u);
     return { handle: u.handle, name: d.name || u.handle, avatar: d.avatar, accent: d.color.accent, views: u.views };
   });

@@ -332,7 +332,7 @@ function Badges({ doc, info }: Parts) {
   const b = doc.badges;
   const all = [
     ...info.badges.map((id) => ({ id, name: BADGES[id].name, how: BADGES[id].how, color: b.colors[id] ?? (wantsWhite(doc.color.text) ? BADGES[id].color : BADGES[id].light), icon: id, image: "" })),
-    ...b.custom.map((c) => ({ id: c.id, name: c.name || "Badge", how: "", color: c.color, icon: c.icon, image: c.image })),
+    ...b.custom.map((c) => ({ id: c.id, name: c.name || "Badge", how: `made by ${info.handle}`, color: c.color, icon: c.icon, image: c.image })),
   ].filter((x) => !b.hidden.includes(x.id)).sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
   if (!b.show || !all.length) return null;
   return (

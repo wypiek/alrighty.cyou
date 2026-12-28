@@ -2,7 +2,8 @@
 
 import { Plus, RotateCcw, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { BADGE_ART, BadgeIcon, BADGES } from "@/components/badge-icon";
+import { BadgeIcon, BADGES } from "@/components/badge-icon";
+import { BADGE_ART, claims } from "@/lib/claims";
 import { BG_EFFECTS, BUTTONS, FINISHES, FRAMES, hasFace, BORDER_FX, CLICK_EFFECTS, CURSOR_EFFECTS, ENTER_ICONS, ENTRANCES, FONTS, JOINED, NAME_EFFECTS, newId, Link as LinkSchema, Widget as WidgetSchema, Track as TrackSchema, Project as ProjectSchema, Custom as CustomSchema, type LinkT, type WidgetT } from "@/lib/doc";
 import { linkUrl, platform, PLATFORMS } from "@/lib/platforms";
 import type { Doc } from "@/lib/doc";
@@ -216,7 +217,7 @@ function Badges() {
   const { doc, info, set } = usePage();
   const b = doc.badges;
   const mine = [...info.badges.map((id) => ({ id, custom: false })), ...b.custom.map((c) => ({ id: c.id, custom: true }))].sort((x, y) => rank(b.order, x.id) - rank(b.order, y.id));
-  const missing = Object.keys(BADGES).filter((k) => !info.badges.includes(k) && k !== "staff");
+  const missing = Object.keys(BADGES).filter((k) => !info.badges.includes(k) && !BADGES[k].given);
   return (
     <>
       <Group title="Your badges" note={mine.length ? undefined : "You don’t have any yet. Make your own below."}>
@@ -234,8 +235,8 @@ function Badges() {
                 </div>
                 {c && (
                   <div className="card-more">
-                    <Text label="Name" value={c.name} max={24} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, name: v } : y)) })} />
-                    <Tiles label="Icon" value={c.image ? "" : c.icon} options={BADGE_ART.map((a) => [a, cap(a)])} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, icon: v, image: "" } : y)) })} render={(v, l) => <span title={l} style={{ color }}><BadgeIcon name={v} size={24} /></span>} />
+                    <Text label="Name" value={c.name} max={24} note={claims(c.name) ? <span className="err" role="alert">Only the site can give out a badge like that. Pick another name.</span> : undefined} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, name: v } : y)) })} />
+                    <Tiles label="Icon" value={c.image ? "" : c.icon} options={BADGE_ART.map((a) => [a, cap(a)])} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, icon: v as typeof y.icon, image: "" } : y)) })} render={(v, l) => <span title={l} style={{ color }}><BadgeIcon name={v} size={24} /></span>} />
                     <File small label="Or upload an icon" slot="image" value={c.image} set={(v) => set("badges", { custom: b.custom.map((y) => (y.id === c.id ? { ...y, image: v } : y)) })} />
                   </div>
                 )}

@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { hasFace } from "@/lib/doc";
 import { platform } from "@/lib/platforms";
 import { picture } from "@/server/picture";
-import { docOf, userByHandle } from "@/server/store";
+import { docOf, userByHandle, visible } from "@/server/store";
 
 const fonts = Promise.all(["latin", "latin-ext", "cyrillic"].map(async (set) => ({ name: `Rubik ${set}`, weight: 700 as const, data: await readFile(join(process.cwd(), "src/assets", `rubik-${set}-700-normal.woff`)) })));
 // The renderer would fetch emoji from another server, so they're left out.
@@ -19,7 +19,7 @@ const shade = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.
 /** The banner people see when a page is pasted somewhere, drawn from the page's own colours. */
 export async function GET(_: Request, { params }: { params: Promise<{ handle: string }> }) {
   const user = userByHandle((await params).handle);
-  if (!user) return new Response("Not found", { status: 404 });
+  if (!visible(user)) return new Response("Not found", { status: 404 });
   const d = docOf(user), custom = d.meta.image;
   const [own, avatar, back] = await Promise.all([picture(custom, 1200, 630), picture(d.avatar, 260, 260), picture(d.bg.media || d.banner, 1200, 630)]);
   const plain = own && !d.meta.overlay;

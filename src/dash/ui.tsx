@@ -57,11 +57,22 @@ export const Seg = (p: Choice) => <Keys small className="tiles" quiet={!p.label}
 /** Every choice in view at once, for things people want to flick through. */
 export const Tiles = Seg;
 
+const IMAGES = "image/png,image/jpeg,image/gif,image/webp,image/avif";
+const SOUNDS = "audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.flac,.wav";
 const ACCEPT: Record<string, string> = {
-  background: "image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm", image: "image/png,image/jpeg,image/gif,image/webp,image/avif",
-  audio: "audio/*", cursor: ".cur,image/png,image/gif,image/webp", font: ".ttf,.otf,.woff,.woff2", favicon: ".ico,image/png,image/gif,image/webp",
-  host: "image/*,video/mp4,video/webm,audio/*",
+  background: IMAGES + ",video/mp4,video/webm", image: IMAGES, audio: SOUNDS,
+  cursor: ".cur,image/png,image/gif,image/webp", font: ".ttf,.otf,.woff,.woff2", favicon: ".ico,image/png,image/gif,image/webp",
+  host: `image/*,video/mp4,video/webm,${SOUNDS}`,
 };
+/** What a file picker offers. iPhones and iPads grey out MP3s and fonts whatever is asked for, so for anything but
+    pictures and video they aren't given a filter. The server goes by what's in the file either way. */
+export const offers = (slot: string) => ({
+  accept: ACCEPT[slot],
+  onClick: (e: { currentTarget: HTMLInputElement }) => {
+    const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (apple && slot !== "image" && slot !== "background") e.currentTarget.removeAttribute("accept");
+  },
+});
 export function File({ label, value, set, slot, note, before, small }: { label: string; value: string; set: (url: string) => void; slot: string; note?: string; before?: (f: globalThis.File) => Promise<Blob | null>; small?: boolean }) {
   const { attempt } = usePage();
   const input = useRef<HTMLInputElement>(null);
@@ -77,7 +88,7 @@ export function File({ label, value, set, slot, note, before, small }: { label: 
   return (
     <div className="upl" data-small={small || undefined} data-over={over || undefined}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); }}>
-      <input ref={input} type="file" hidden accept={ACCEPT[slot]} onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={input} type="file" hidden {...offers(slot)} onChange={(e) => { void take(e.target.files?.[0]); e.target.value = ""; }} />
       <button type="button" className="upl-view" onClick={() => input.current?.click()} aria-label={`${value ? "Replace" : "Upload"} ${label.toLowerCase()}`}>
         {part !== null ? <span className="upl-bar"><i style={{ width: `${part * 100}%` }} /></span> : video ? <video src={value} muted /> : pic ? <img src={value} alt="" /> : <UploadIcon size={18} />}
       </button>

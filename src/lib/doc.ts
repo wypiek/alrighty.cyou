@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BADGE_ART, claims, claimsHandle, SITE_BADGES, untick, unturn } from "./claims.ts";
 
 // A profile is one JSON document. Every field falls back to its default, so any
 // input, however old or broken, parses into something the page can draw.
@@ -85,10 +86,11 @@ export const Widget = section({
 
 export const Track = section({ id, src: asset, title: text(80), artist: text(80), cover: asset });
 export const Project = section({ id, title: text(60), text: text(200), url: text(300), image: asset });
-export const Custom = section({ id, name: text(24), icon: z.string().regex(/^[a-z-]{1,20}$/).catch("star"), image: asset, color: hex("#ffffff") });
+/** A badge someone made. One that claims to come from the site loses its name, however it got into the page. */
+export const Custom = section({ id: id.refine((v) => !(SITE_BADGES as readonly string[]).includes(v)).catch(() => newId()), name: text(24).transform((s) => (claims(s) ? "" : unturn(s))), icon: pick(BADGE_ART, "star"), image: asset, color: hex("#ffffff") });
 
 export const Doc = section({
-  name: text(40),
+  name: text(40).transform((s) => (untick(s) === s.trim() ? s : untick(s))),
   pronouns: text(24),
   occupation: text(40),
   location: text(40),
@@ -226,6 +228,15 @@ export type TrackT = z.infer<typeof Track>;
 export type CustomT = z.infer<typeof Custom>;
 export type ProjectT = z.infer<typeof Project>;
 
+/** What's wrong with a page someone is saving, if it passes itself off as something only the site can give. */
+export function forgery(input: unknown): string | null {
+  const d = input as { name?: unknown; badges?: { custom?: unknown } } | null;
+  const made = Array.isArray(d?.badges?.custom) ? (d.badges.custom as ({ name?: unknown } | null)[]) : [];
+  const bad = made.map((b) => String(b?.name ?? "")).find(claims);
+  if (bad !== undefined) return `You can't make a badge called “${bad.slice(0, 24)}”. Verified, Staff and Developer are only given out by the site.`;
+  if (typeof d?.name === "string" && untick(d.name) !== d.name.trim()) return "Names can't have a tick in them. Only the site can mark someone as verified.";
+  return null;
+}
 export const parseDoc = (input: unknown): Doc => Doc.parse(input);
 export const emptyDoc = (name = ""): Doc => parseDoc({ name });
 
@@ -263,6 +274,7 @@ export function handleProblem(raw: string): string | null {
   if (!h) return "Pick a name first.";
   if (h.length > 24) return "24 characters at most.";
   if (!HANDLE.test(h)) return "Use letters, numbers, dots, dashes and underscores. Start and end with a letter or number.";
+  if (claimsHandle(h)) return "That name is reserved.";
   if (/\.(ico|txt|xml|json|png|jpg|js|css|webmanifest)$/.test(h) || RESERVED.has(h)) return "That name is reserved.";
   return null;
 }
