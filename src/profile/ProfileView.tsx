@@ -453,7 +453,7 @@ function CardLayout(p: Parts) {
   return (
     <Panel doc={p.doc} info={p.info} className="pf-card">
       <Banner {...p} />
-      <div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>
+      <div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Widgets {...p} /><Links {...p} /><Player {...p} /><Facts {...p} /></div>
     </Panel>
   );
 }
@@ -481,7 +481,7 @@ function TabsLayout(p: Parts) {
   );
 }
 function BareLayout(p: Parts) {
-  return <div className="pf-bare pf-in"><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Widgets {...p} /><Player {...p} /><Facts {...p} /></div>;
+  return <div className="pf-bare pf-in"><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Widgets {...p} /><Links {...p} /><Player {...p} /><Facts {...p} /></div>;
 }
 function BannerLayout(p: Parts) {
   return (
@@ -500,11 +500,10 @@ function BannerLayout(p: Parts) {
 }
 function FolioLayout(p: Parts) {
   const f = p.doc.folio;
-  const hasMore = p.doc.widgets.length > 0 || (p.doc.audio.player && p.audio.track);
   return (
     <div className="pf-folio">
       <div>
-        <Panel doc={p.doc} info={p.info}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
+        <Panel doc={p.doc} info={p.info}><Banner {...p} /><div className="pf-stack" data-banner={p.doc.banner ? "" : undefined}><Ava {...p} /><Head {...p} /><Bio {...p} /><Badges {...p} /><Widgets {...p} /><Links {...p} /><Facts {...p} /></div></Panel>
         {f.skills.filter(Boolean).length > 0 && <Panel doc={p.doc}><div className="pf-stack"><h2>Skills</h2><ul className="pf-skills">{f.skills.filter(Boolean).map((s, i) => <li key={i}>{s}</li>)}</ul></div></Panel>}
       </div>
       <div>
@@ -516,7 +515,7 @@ function FolioLayout(p: Parts) {
             return url ? <a key={x.id} href={url} target="_blank" rel="noopener noreferrer nofollow">{inner}</a> : <div key={x.id}>{inner}</div>;
           })}</div></div></Panel>
         )}
-        {hasMore && <Panel doc={p.doc}><div className="pf-stack"><Widgets {...p} /><Player {...p} /></div></Panel>}
+        {p.doc.audio.player && p.audio.track && <Panel doc={p.doc}><div className="pf-stack"><Player {...p} /></div></Panel>}
       </div>
     </div>
   );

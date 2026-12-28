@@ -243,7 +243,9 @@
 
 @media (max-width: 640px) {
   .pf-main { padding: 72px 14px 74px; }
-  .pf-folio, .pf-cols[data-two] { grid-template-columns: minmax(0, 1fr); }
+  .pf-folio { grid-template-columns: minmax(0, 1fr); }
+  /* One column, with the widgets between the description and the links. */
+  .pf-cols[data-two] { display: flex; flex-direction: column; align-items: stretch; gap: var(--gap); } .pf-cols[data-two] > .pf-stack { display: contents; } .pf-cols[data-two] :is(.pf-icons, .pf-rows, .pf-player) { order: 1; }
   /* Names of badges open from the row, so the first and last ones aren’t cut off by the screen. */
   .pf-badge { position: static; } .pf[data-align="left"] .pf-badge::after, .pf :is(.pf-side, .pf-wide) .pf-badge::after { left: 0; translate: 0 !important; } .pf[data-align="right"] .pf-badge::after { left: auto; right: 0; translate: 0 !important; }
   .pf .pf-tick::after { width: max-content; max-width: 136px; white-space: normal; text-align: center; } .pf[data-align] .pf-wide .pf-tick::after { left: 0; right: auto; }

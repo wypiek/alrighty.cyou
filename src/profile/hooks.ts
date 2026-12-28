@@ -78,7 +78,8 @@ export function useAudio(a: Doc["audio"], open: boolean) {
   const wanted = useRef(false);
   /** Where the song had got to, or null for one that hasn't been opened yet. */
   const spot = useRef<number | null>(null);
-  const lost = useRef(-9);
+  const last = useRef({ jump: -9, lost: -9, tries: 0 });
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => setVol(a.volume), [a.volume]);
   useEffect(() => {
@@ -92,14 +93,14 @@ export function useAudio(a: Doc["audio"], open: boolean) {
     el.current.muted = volume === 0; // iPhones ignore volume, but not this
   }, [volume, track?.src]);
 
-  const play = useCallback(() => { wanted.current = true; el.current?.play().catch(() => setPlaying(false)); }, []);
+  const play = useCallback(() => { wanted.current = true; if (el.current?.error) el.current.load(); el.current?.play().catch(() => setPlaying(false)); }, []);
   const toggle = useCallback(() => {
     if (el.current?.paused) play();
     else { wanted.current = false; el.current?.pause(); }
   }, [play]);
   const go = useCallback((d: number) => {
     wanted.current = true;
-    if (tracks.length < 2) { if (el.current) el.current.currentTime = 0; return play(); }
+    if (tracks.length < 2) { spot.current = 0; if (el.current) el.current.currentTime = 0; return play(); }
     setAt((i) => a.shuffle && d > 0 ? (i + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (i + d + tracks.length) % tracks.length);
   }, [tracks.length, a.shuffle, play]);
   // Browsers may open a file more than once: after a dropped connection, or when a phone frees some memory.
@@ -117,9 +118,11 @@ export function useAudio(a: Doc["audio"], open: boolean) {
   // The page's HTML can have the song open before any of this is listening, so look as well as listen.
   useEffect(() => {
     spot.current = null;
+    last.current = { jump: -9, lost: -9, tries: 0 };
     setTime(0);
     setLength(0);
     if (el.current && el.current.readyState > 0) opened(el.current);
+    return () => clearTimeout(retry.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track?.src]);
   useEffect(() => { if (open && tracks.length) play(); }, [open, play, tracks.length]);
@@ -129,19 +132,50 @@ export function useAudio(a: Doc["audio"], open: boolean) {
     onPlay: () => setPlaying(true), onPause: () => setPlaying(false), onEnded: () => go(1),
     onTimeUpdate: (e: React.SyntheticEvent<HTMLAudioElement>) => {
       if (!e.currentTarget.readyState) return; // being reopened, which reads as 0
-      spot.current = e.currentTarget.currentTime;
-      setTime(spot.current);
+      const now = e.currentTarget.currentTime, was = spot.current ?? 0, seen = last.current;
+      // Back at the start in the middle of a song, and nobody asked: put it where it was. Twice from the
+      // same place means that's where the song ends, whatever length the file claims.
+      if (now < 1 && was > 3 && was < e.currentTarget.duration - 3 && Math.abs(was - seen.jump) > 2) {
+        seen.jump = was;
+        e.currentTarget.currentTime = was;
+        return;
+      }
+      spot.current = now;
+      setTime(now);
     },
     onDurationChange: (e: React.SyntheticEvent<HTMLAudioElement>) => { if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration); },
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLAudioElement>) => opened(e.currentTarget),
     onError: (e: React.SyntheticEvent<HTMLAudioElement>) => {
-      // The connection went while playing: open it again, once for each stretch that did play.
-      const now = spot.current ?? 0;
-      if (now > lost.current + 1 || now < lost.current - 1) { lost.current = now; e.currentTarget.load(); }
-      else setPlaying(false);
+      // Gone while playing: open it again and carry on, waiting longer each time that doesn't help.
+      const audio = e.currentTarget, seen = last.current, now = spot.current ?? 0;
+      if (Math.abs(now - seen.lost) > 2) seen.tries = 0;
+      seen.lost = now;
+      if (audio.error?.code === MediaError.MEDIA_ERR_DECODE) spot.current = now + 1; // step over the broken bit
+      if (seen.tries > 6 || !wanted.current) return setPlaying(false);
+      retry.current = setTimeout(() => audio.load(), seen.tries++ ? 500 * 2 ** seen.tries : 0);
     },
   };
   const seek = (t: number) => { spot.current = t; if (el.current) el.current.currentTime = t; setTime(t); };
+
+  // The buttons on a lock screen, a headset or a keyboard. They go through here so that they count as being asked.
+  const keys = useRef({ seek, go, toggle, play });
+  useEffect(() => { keys.current = { seek, go, toggle, play }; });
+  const many = tracks.length > 1;
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || !track) return;
+    const m = navigator.mediaSession, k = keys;
+    const on: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+      ["play", () => k.current.play()], ["pause", () => { if (!el.current?.paused) k.current.toggle(); }],
+      ["seekto", (d) => { if (d.seekTime !== undefined) k.current.seek(d.seekTime); }],
+      ["previoustrack", many ? () => k.current.go(-1) : null], ["nexttrack", many ? () => k.current.go(1) : null],
+    ];
+    const set = (off: boolean) => { for (const [name, fn] of on) try { m.setActionHandler(name, off ? null : fn); } catch { /* not one this browser knows */ } };
+    set(false);
+    m.metadata = new MediaMetadata({ title: track.title || document.title, artist: track.artist, artwork: track.cover ? [{ src: track.cover }] : [] });
+    return () => { set(true); m.metadata = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track?.src, track?.title, track?.artist, track?.cover, many]);
+
   return { bind, track, count: tracks.length, playing, time, length, volume, setVolume: setVol, toggle, go, seek };
 }
 export type Audio = ReturnType<typeof useAudio>;
