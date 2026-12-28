@@ -1,0 +1,34 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { DATA } from "@/server/db";
+import { fileById } from "@/server/store";
+
+export async function GET(req: Request, { params }: { params: Promise<{ name: string }> }) {
+  const file = fileById((await params).name.split(".")[0]);
+  const path = file && join(DATA, "files", file.id);
+  const info = path && (await stat(/* turbopackIgnore: true */ path).catch(() => null));
+  if (!file || !path || !info) return new Response("Not found", { status: 404 });
+  const headers: Record<string, string> = {
+    "content-type": file.mime,
+    "cache-control": "public, max-age=31536000, immutable",
+    "accept-ranges": "bytes",
+    // Uploads are only ever pictures, sound, video or fonts, and never run as a page.
+    "content-security-policy": "default-src 'none'; sandbox",
+    "x-content-type-options": "nosniff",
+  };
+  let start = 0, end = info.size - 1, status = 200;
+  const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range && (range[1] || range[2])) {
+    if (range[1]) {
+      start = Number(range[1]);
+      if (range[2]) end = Math.min(end, Number(range[2]));
+    } else start = Math.max(0, info.size - Number(range[2]));
+    if (start > end) return new Response(null, { status: 416, headers: { "content-range": `bytes */${info.size}` } });
+    status = 206;
+    headers["content-range"] = `bytes ${start}-${end}/${info.size}`;
+  }
+  headers["content-length"] = String(end - start + 1);
+  return new Response(Readable.toWeb(createReadStream(/* turbopackIgnore: true */ path, { start, end })) as ReadableStream, { status, headers });
+}

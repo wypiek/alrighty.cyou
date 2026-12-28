@@ -1,14 +1,21 @@
-import "@fontsource-variable/rubik";
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://alrighty.cyou"),
-  title: { default: "alrighty: one page for all your links", template: "%s" },
-  description: "Make a page at alrighty.cyou with all your links on it. No email needed, and no tracking.",
+  metadataBase: new URL(process.env.ALRIGHTY_URL ?? "https://alrighty.cyou"),
+  title: "alrighty: one page for everything you do",
+  description: "One page for your links, music and everything else. Change every colour, font, effect and layout. All of it is free.",
 };
-export const viewport: Viewport = { themeColor: "#c4e3d0" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#c4e3d0" };
 
-export default function Root({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+export default function Root({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <link rel="stylesheet" href="/fonts/fonts.css" precedence="default" />
+        {children}
+      </body>
+    </html>
+  );
 }

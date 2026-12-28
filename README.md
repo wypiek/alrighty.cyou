@@ -1,43 +1,85 @@
 # alrighty.cyou
 
-A page for all your links, at `alrighty.cyou/yourname`.
-
-- Links, headings and text, sorted by drag or arrow keys
-- Links that appear and disappear at set times
-- Eight themes and three key shapes
-- Contact card, share key and QR code on every page
-- Views and presses per day, per link and per site, without cookies or visitor tracking
-- Sign up with a name and password; a recovery code stands in for email
-- Download or delete everything at any time
+One page for your links, music and everything else, with every setting open to everybody. No plans, no
+paid tier.
 
 ## Run it
 
-Needs Node 22.18 or newer. Everything is kept in one SQLite file.
+You need Node 22.18 or newer.
 
 ```sh
 npm install
 npm run dev        # http://localhost:3000
-npm test
-npm run build && npm start
 ```
 
-| Variable | |
-|---|---|
-| `ALRIGHTY_DB` | where the database lives; `data/alrighty.db` if unset |
-| `ALRIGHTY_INSECURE_COOKIE=1` | allows signing in over plain http, for testing a build |
+For real use:
 
-## Put it online
+```sh
+npm ci
+npm run build
+npm start
+```
 
-It needs a server with a disk that survives restarts, and one running copy of the
-app. Hosts that run each request in a throwaway container will lose the database.
-Put it behind a proxy that handles HTTPS and sets `X-Forwarded-For`, which the
-sign-in limits rely on. Back up the database with `sqlite3 data/alrighty.db ".backup copy.db"`.
+Accounts, pages and uploads are kept in one folder: a SQLite database and a `files` directory. **Host it
+somewhere with a disk that lasts** (a VPS, Fly.io or Railway with a volume). On Vercel and other
+serverless hosts the folder is thrown away and everyone's pages go with it. Back that folder up and you've
+backed up the site. Run one copy of the server, behind a proxy that handles HTTPS.
+
+## Settings
+
+All optional, set as environment variables.
+
+| Name | What it does | Without it |
+| --- | --- | --- |
+| `ALRIGHTY_URL` | The public address, used in embeds and upload links | `https://alrighty.cyou` for embeds, the request's own host for uploads |
+| `ALRIGHTY_DATA` | Where accounts and files live | `./data` |
+| `ALRIGHTY_QUOTA_MB` | Storage for each account | 1024 |
+| `ALRIGHTY_STAFF` | Names that get the staff badge, with commas between | nobody |
+| `LASTFM_API_KEY` | Turns on the Last.fm widget | the widget says it isn't answering |
+| `GITHUB_TOKEN` | Lets the GitHub widget look up 5,000 people an hour; a token with no permissions is enough | 60 an hour |
+| `ALRIGHTY_INSECURE_COOKIE` | Set to `1` to sign in over plain HTTP with a production build | HTTPS only |
+
+Countries come from Cloudflare's or Vercel's header if there is one, and otherwise from the visitor's
+time zone. The sign-in limits go by the address in `cf-connecting-ip` or `x-forwarded-for`, so your proxy
+should set one of those itself and not pass on what a visitor sent.
+
+## Where things are
+
+```
+src/lib/doc.ts      what a page is: every setting, its limits and its default
+src/lib/platforms.ts  the sites you can link to
+src/profile/        draws a page, with its effects, widgets and player
+src/dash/           the editor and the rest of the dashboard
+src/site/           front page, sign in, templates
+src/server/         accounts, files, stats, live widgets and the API
+public/icons/       one single-colour SVG for each site
+```
+
+Presets are in `src/lib/presets.ts`. One is just a set of values for these settings, and the first is what new
+pages start with.
+
+What buttons, cards and picture frames can be made of (glass, neon, denim, brushed steel and so on) is in
+`src/profile/materials.css`, one block each, drawn from the page's own colours so they work with any of them.
+The street map behind Bump is `startMap` in `src/profile/fx/background.ts`.
+
+To add a setting, put it in `doc.ts`, use it in `src/profile`, and give it a control in
+`src/dash/Editor.tsx`. Pages saved before it existed pick up the default.
 
 ## Design
 
-Links use [OriginKit](https://www.originkit.dev)'s Tactile Button
-(`src/components/originkit`, under OriginKit's licence). The other parts in
-`src/components/keys.tsx` are made to match it: a cap on a fixed plate that changes
-colour on hover and goes flush when pressed. A key that is down is a key that is on.
+Everything you press is a key: a cap on a fixed plate that changes colour under the pointer and goes
+flush when pressed. A key that is down is a key that is on. Text goes in sockets, the well a key would
+sit in. The colours and both shapes are at the top of `src/app/globals.css` (`.btn`, `.keys`, `.in`).
+People’s own pages can look like anything.
 
-A theme is one line in `src/lib/themes.ts`. The tests check that its text is readable.
+The site icon is `src/app/icon.svg`, with PNG and ICO copies next to it and in `public/`. `src/site/Mark.tsx` draws it
+inside pages. The link under every profile uses it in one colour, white or dark to suit the background (`src/profile/tone.ts`).
+
+## Checks
+
+```sh
+npm test
+npm run typecheck
+```
+
+Other people's work used here is listed in [`licenses/`](licenses/README.md).

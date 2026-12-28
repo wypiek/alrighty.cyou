@@ -1,18 +1,6 @@
-import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { AuthForm } from "@/components/AuthForm";
-import { Brand } from "@/components/Brand";
-import { currentUser } from "@/lib/server";
+import { AuthForm } from "@/site/AuthForm";
 
-export const metadata: Metadata = { title: "Get back in · alrighty" };
-
-export default async function Page({ searchParams }: { searchParams: Promise<{ name?: string | string[] }> }) {
-  if (await currentUser()) redirect("/edit");
-  const { name } = await searchParams;
-  return (
-    <div className="site">
-      <header className="site-bar"><Brand /></header>
-      <main><AuthForm mode="recover" name={typeof name === "string" ? name.slice(0, 30) : ""} /></main>
-    </div>
-  );
+export const metadata = { title: "Get back in | alrighty.cyou" };
+export default function Page() {
+  return <AuthForm kind="recover" next="/dash" />;
 }
