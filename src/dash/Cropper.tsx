@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Dialog } from "@/components/liquikit/dialog";
 import { Range } from "./ui";
 
 type Job = { file: File; url: string; done: (b: Blob | null) => void };
@@ -20,6 +19,8 @@ export function useCropper() {
 const BOX = 280;
 function Cropper({ job, finish }: { job: Job; finish: (b: Blob | null) => void }) {
   const img = useRef<HTMLImageElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (!box.current?.open) box.current?.showModal(); }, []);
   const [size, setSize] = useState({ w: 1, h: 1 });
   const [zoom, setZoom] = useState(100);
   const [at, setAt] = useState({ x: 0, y: 0 });
@@ -37,9 +38,8 @@ function Cropper({ job, finish }: { job: Job; finish: (b: Blob | null) => void }
     c.toBlob((b) => finish(b), "image/png");
   };
   return (
-    <Dialog.Root open onOpenChange={(o) => !o && finish(null)}>
-      <Dialog.Popup theme="dark">
-        <Dialog.Title>Crop your picture</Dialog.Title>
+    <dialog ref={box} className="box" aria-labelledby="crop-title" onCancel={(e) => { e.preventDefault(); finish(null); }}>
+        <h2 id="crop-title" className="big">Crop your picture</h2>
         <div className="crop" style={{ width: BOX, height: BOX }} tabIndex={0} aria-label="Drag to move the picture, or use the arrow keys"
           onKeyDown={(e) => { const d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (d) { e.preventDefault(); setAt(hold({ x: at.x + d[0], y: at.y + d[1] })); } }}
           onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); }}
@@ -49,7 +49,6 @@ function Cropper({ job, finish }: { job: Job; finish: (b: Blob | null) => void }
         </div>
         <Range label="Zoom" value={zoom} min={100} max={400} unit="%" set={setZoom} />
         <div className="mt-4 flex justify-end gap-2"><button className="btn" onClick={() => finish(null)}>Cancel</button><button className="btn" data-main onClick={cut}>Use this</button></div>
-      </Dialog.Popup>
-    </Dialog.Root>
+    </dialog>
   );
 }

@@ -94,7 +94,7 @@ test("templates carry the look and never the person", () => {
   assert.deepEqual([t.doc.name, t.doc.location, t.doc.links.length, t.tags], ["", "", 0, ["warm", "red"]]);
   s.saveDoc(bob, { name: "Bob" });
   const doc = s.applyTemplate(s.userById(bob.id)!, id, ["background"]);
-  assert.deepEqual([doc.name, doc.bg.color, doc.font.family], ["Bob", "#ff0000", "commissioner"]);
+  assert.deepEqual([doc.name, doc.bg.color, doc.font.family], ["Bob", "#ff0000", "rubik"]);
   s.applyTemplate(s.userById(bob.id)!, id, ["font"]);
   assert.equal(s.templateById(id)!.uses, 1, "counted once per person");
   assert.equal(s.templates("ann").length, 1);

@@ -58,6 +58,13 @@ public/icons/       one single-colour SVG for each site
 To add a setting, put it in `doc.ts`, use it in `src/profile`, and give it a control in
 `src/dash/Editor.tsx`. Pages saved before it existed pick up the default.
 
+## Design
+
+Everything you press is a key: a cap on a fixed plate that changes colour under the pointer and goes
+flush when pressed. A key that is down is a key that is on. Text goes in sockets, the well a key would
+sit in. The colours and both shapes are at the top of `src/app/globals.css` (`.btn`, `.keys`, `.in`).
+New pages start in the same style, and people can change all of it.
+
 ## Checks
 
 ```sh

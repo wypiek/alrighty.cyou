@@ -28,7 +28,7 @@ export function Numbers({ first }: { first: Stats }) {
   return (
     <div className="plain" aria-busy={busy} style={{ opacity: busy ? 0.6 : 1 }}>
       <div className="plain-head">
-        <h1 className="flared">Numbers</h1>
+        <h1 className="big">Numbers</h1>
         <div><Seg label="" value={span} set={setSpan} options={[["7", "Week"], ["30", "Month"], ["90", "3 months"], ["365", "Year"]]} /></div>
       </div>
       <dl className="tally">
@@ -95,12 +95,12 @@ function Chart({ days }: { days: Stats["days"] }) {
       onPointerMove={find} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
       onKeyDown={(e) => { const k = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0; if (k) { e.preventDefault(); setAt((i) => Math.max(0, Math.min(days.length - 1, (i ?? days.length) + k))); } }}>
       <svg width={w} height={H} aria-hidden>
-        {[0, 1, 2, 3, 4].map((i) => <g key={i}><line x1={PAD.l} x2={w - PAD.r} y1={y((top / 4) * i)} y2={y((top / 4) * i)} stroke="var(--border)" /><text x={PAD.l - 10} y={y((top / 4) * i) + 4} textAnchor="end">{top >= 10000 ? `${(top / 4) * i / 1000}K` : num((top / 4) * i)}</text></g>)}
+        {[0, 1, 2, 3, 4].map((i) => <g key={i}><line x1={PAD.l} x2={w - PAD.r} y1={y((top / 4) * i)} y2={y((top / 4) * i)} stroke="var(--line)" /><text x={PAD.l - 10} y={y((top / 4) * i) + 4} textAnchor="end">{top >= 10000 ? `${(top / 4) * i / 1000}K` : num((top / 4) * i)}</text></g>)}
         {days.map((v, i) => (days.length - 1 - i) % step === 0 && x(i) > PAD.l + 20 && <text key={v.day} x={Math.min(x(i), w - 22)} y={H - 5} textAnchor="middle">{when(v.day)}</text>)}
         <path d={`${line("views")}L${x(days.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`} fill="var(--s1)" opacity=".12" />
         <path d={line("views")} fill="none" stroke="var(--s1)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         <path d={line("clicks")} fill="none" stroke="var(--s2)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-        {d && at !== null && <g><line x1={x(at)} x2={x(at)} y1={PAD.t} y2={H - PAD.b} stroke="var(--muted-foreground)" />{(["views", "clicks"] as const).map((k, i) => <circle key={k} cx={x(at)} cy={y(d[k])} r="4.500" fill={`var(--s${i + 1})`} stroke="var(--card)" strokeWidth="2" />)}</g>}
+        {d && at !== null && <g><line x1={x(at)} x2={x(at)} y1={PAD.t} y2={H - PAD.b} stroke="var(--ink)" />{(["views", "clicks"] as const).map((k, i) => <circle key={k} cx={x(at)} cy={y(d[k])} r="4.500" fill={`var(--s${i + 1})`} stroke="var(--surface)" strokeWidth="2" />)}</g>}
       </svg>
       {d && at !== null && <div className="chart-tip" style={{ left: Math.max(66, Math.min(w - 66, x(at))) }}><span>{when(d.day)}</span><span><i style={{ background: "var(--s1)" }} /><b>{num(d.views)}</b> views</span><span><i style={{ background: "var(--s2)" }} /><b>{num(d.clicks)}</b> clicks</span></div>}
     </div>

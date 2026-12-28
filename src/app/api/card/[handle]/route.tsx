@@ -1,15 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import { platform } from "@/lib/platforms";
 import { picture } from "@/server/picture";
 import { docOf, userByHandle } from "@/server/store";
 
-const fonts = Promise.all([400, 700].map(async (weight) => ({
-  name: "Commissioner", weight: weight as 400 | 700, data: await readFile(join(process.cwd(), "src/assets", `commissioner-${weight}.ttf`)),
-})));
-const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150; };
+const fonts = Promise.all(["latin", "latin-ext", "cyrillic"].map(async (set) => ({ name: `Rubik ${set}`, weight: 700 as const, data: await readFile(join(process.cwd(), "src/assets", `rubik-${set}-700-normal.woff`)) })));
+// The renderer would fetch emoji from another server, so they're left out.
+const plainText = (s: string) => s.replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]/gu, "").replace(/\s+/g, " ").trim();
+const cut = (s: string) => (s.length > 24 ? `${s.slice(0, 23)}…` : s);
+const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 140; };
 
 const far = (a: string, b: string) => [1, 3, 5].reduce((n, i) => n + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0) > 110;
+
+const shade = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.6).toString(16).padStart(2, "0")).join("")}`;
 
 /** The banner people see when a page is pasted somewhere, drawn from the page's own colours. */
 export async function GET(_: Request, { params }: { params: Promise<{ handle: string }> }) {
@@ -20,31 +24,41 @@ export async function GET(_: Request, { params }: { params: Promise<{ handle: st
   const plain = own && !d.meta.overlay;
   const wall = own ?? back;
   const base = d.bg.gradient ? `linear-gradient(${d.bg.angle}deg, ${d.bg.color}, ${d.bg.color2})` : d.bg.color;
-  const onDark = wall ? true : !light(d.bg.color);
-  const ink = onDark ? "#ffffff" : "#10141a";
+  const auto = wall || !light(d.bg.color) ? "#ffffff" : "#14241b";
+  const ink = !wall && far(d.color.text, d.bg.color) ? d.color.text : auto;
   // An accent that matches the background would vanish into it.
   const mark = wall || far(d.color.accent, d.bg.color) ? d.color.accent : ink;
-  const name = d.name || user.handle, size = name.length > 22 ? 62 : name.length > 14 ? 80 : 104;
-  const line = [d.occupation, d.location].filter(Boolean).join(", ") || d.bio.lines.find(Boolean)?.slice(0, 80);
+  const name = plainText(d.name) || user.handle, size = name.length > 22 ? 58 : name.length > 12 ? 70 : 88;
+  const line = plainText([d.occupation, d.location].filter(Boolean).join(", ") || d.bio.lines.find(Boolean)?.slice(0, 80) || "");
+  const keys = d.links.filter((l) => !l.hidden && l.value.trim()).sort((a, b) => +b.button - +a.button).slice(0, 4);
+  const raised = d.layout.button === "key", round = Math.min(d.layout.buttonRadius * 1.4, 40), corner = (d.layout.avatarRadius / 100) * 150;
   return new ImageResponse(
     (
-      <div style={{ width: 1200, height: 630, display: "flex", position: "relative", backgroundColor: d.bg.color, ...(d.bg.gradient && { backgroundImage: base }), fontFamily: "Commissioner", color: ink }}>
+      <div style={{ width: 1200, height: 630, display: "flex", position: "relative", backgroundColor: d.bg.color, ...(d.bg.gradient && { backgroundImage: base }), fontFamily: "Rubik latin, Rubik latin-ext, Rubik cyrillic", fontWeight: 700, color: ink }}>
         {wall && <img src={wall} width={1200} height={630} style={{ position: "absolute", inset: 0 }} alt="" />}
-        {wall && !plain && <div style={{ position: "absolute", inset: 0, display: "flex", backgroundImage: "linear-gradient(90deg, rgba(8,11,18,.78), rgba(8,11,18,.18))" }} />}
+        {wall && !plain && <div style={{ position: "absolute", inset: 0, display: "flex", backgroundImage: "linear-gradient(90deg, rgba(8,14,11,.8), rgba(8,14,11,.3))" }} />}
         {!plain && (
-          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "64px 72px", width: "100%" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 44 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 60, padding: "0 72px", width: "100%" }}>
+            <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
               {avatar
-                ? <img src={avatar} width={190} height={190} style={{ borderRadius: (d.layout.avatarRadius / 100) * 190 }} alt="" />
-                : <div style={{ width: 190, height: 190, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: (d.layout.avatarRadius / 100) * 190, background: mark, color: light(mark) ? "#10141a" : "#fff", fontSize: 100, fontWeight: 700 }}>{[...name][0]?.toUpperCase()}</div>}
+                ? <img src={avatar} width={150} height={150} style={{ borderRadius: corner, marginBottom: 30 }} alt="" />
+                : <div style={{ width: 72, height: 12, borderRadius: 6, marginBottom: 30, background: mark }} />}
+              <div style={{ display: "block", lineClamp: 2, fontSize: size, letterSpacing: -2, lineHeight: 1.06 }}>{name}</div>
+              {line && <div style={{ display: "block", lineClamp: 2, fontSize: 30, marginTop: 14 }}>{line}</div>}
+              <div style={{ display: "flex", marginTop: 26, fontSize: 30 }}>{`alrighty.cyou/${user.handle}`}</div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: size, fontWeight: 700, letterSpacing: -2, lineHeight: 1.08, maxWidth: 1050 }}>{name}</div>
-              {line && <div style={{ display: "flex", fontSize: 34, opacity: 0.86, marginTop: 10, maxWidth: 1000 }}>{line}</div>}
-              <div style={{ display: "flex", alignItems: "center", marginTop: 34, fontSize: 32, fontWeight: 700 }}>
-                <div style={{ width: 44, height: 8, borderRadius: 4, background: mark, marginRight: 20 }} />alrighty.cyou/{user.handle}
+            {keys.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", width: 460, gap: 22 }}>
+                {keys.map((l) => {
+                  const cap = l.bright ? d.color.accent : raised ? d.color.cap : light(d.color.text) ? "#22302a" : "#ffffff";
+                  return (
+                    <div key={l.id} style={{ display: "flex", background: l.bright ? shade(cap) : d.color.plate, borderRadius: round, paddingBottom: raised ? 12 : 0 }}>
+                      <div style={{ display: "flex", width: 460, height: 84, alignItems: "center", justifyContent: "center", background: cap, color: !l.bright && raised ? d.color.capText : light(cap) ? "#14241b" : "#ffffff", borderRadius: round, fontSize: 30 }}>{cut(plainText(l.label || platform(l.platform).label))}</div>
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

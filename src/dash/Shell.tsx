@@ -1,53 +1,51 @@
 "use client";
 
-import { ArrowUpRight, AtSign, BarChart3, ChevronsUpDown, DoorOpen, FileImage, Image as ImageIcon, LayoutPanelLeft, Link2, Menu as MenuIcon, Music, Palette, PanelsTopLeft, ScanText, Settings, Share2, Sparkles, SquareStack, StickyNote, Trophy, UserRound, X } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Menu } from "@/components/liquikit/menu";
-import { RailNav } from "@/components/ui/rail-nav";
+import { useEffect, useRef, type ReactNode } from "react";
 import { call } from "@/lib/client";
 import { Brand } from "@/site/Brand";
 import { usePage } from "./context";
-import { SECTIONS, type Section } from "./sections";
+import { SECTIONS } from "./sections";
 
-const ICONS: Record<Section, ReactNode> = {
-  profile: <UserRound />, links: <Link2 />, widgets: <SquareStack />, music: <Music />, badges: <Trophy />, layout: <LayoutPanelLeft />, background: <ImageIcon />,
-  card: <PanelsTopLeft />, type: <Palette />, effects: <Sparkles />, enter: <DoorOpen />, preview: <Share2 />,
-};
-const edit = (keys: Section[]) => keys.map((k) => ({ id: `/dash/edit/${k}`, href: `/dash/edit/${k}`, label: SECTIONS[k], icon: ICONS[k] }));
-const row = (href: string, label: string, icon: ReactNode) => ({ id: href, href, label, icon });
-const ITEMS = [
-  row("/dash", "Numbers", <BarChart3 />),
-  { heading: "What’s on it" }, ...edit(["profile", "links", "widgets", "music", "badges"]),
-  { heading: "How it looks" }, ...edit(["layout", "background", "card", "type", "effects", "enter", "preview"]),
-  { heading: "Everything else" }, row("/dash/templates", "Templates", <ScanText />), row("/dash/files", "Files", <FileImage />), row("/dash/pastes", "Pastes", <StickyNote />), row("/dash/account", "Account", <Settings />),
-];
+const TABS = [["/dash/edit/profile", "My page"], ["/dash", "Numbers"], ["/dash/templates", "Templates"], ["/dash/files", "Files"], ["/dash/pastes", "Pastes"], ["/dash/account", "Account"]] as const;
 
 export function Shell({ accounts, children }: { accounts: string[]; children: ReactNode }) {
-  const path = usePathname(), router = useRouter();
-  const { info, dirty, attempt } = usePage();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path]);
+  const path = usePathname(), router = useRouter(), editing = path.startsWith("/dash/edit/");
+  const { info, dirty, saving, save, undo, attempt } = usePage();
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const shut = (e: Event) => { const m = menu.current; if (m?.open && (e instanceof KeyboardEvent ? e.key === "Escape" : !m.contains(e.target as Node))) m.open = false; };
+    addEventListener("pointerdown", shut);
+    addEventListener("keydown", shut);
+    return () => { removeEventListener("pointerdown", shut); removeEventListener("keydown", shut); };
+  }, []);
+  useEffect(() => { if (menu.current) menu.current.open = false; }, [path]);
   const swap = (handle: string) => (!dirty || confirm("You have changes that aren’t saved. Switch accounts anyway?")) && attempt(async () => { await call("POST", "switch", { handle }); location.href = "/dash"; });
   return (
     <div className="dash">
-      <aside data-open={open || undefined}>
-        <div className="dash-top"><Brand href="/" /><button className="icon-btn dash-close" onClick={() => setOpen(false)} aria-label="Close menu"><X size={18} /></button></div>
-        <RailNav items={ITEMS} value={path} onValueChange={(id) => router.push(id)} aria-label="Dashboard" />
-        <div className="dash-who">
-          <a href={`/${info.handle}`} target="_blank" className="btn" data-small><AtSign size={14} />{info.handle}<ArrowUpRight size={14} /></a>
-          <Menu.Root>
-            <Menu.Trigger icon size="small" aria-label="Accounts"><ChevronsUpDown size={15} /></Menu.Trigger>
-            <Menu.Popup side="top" align="end">
-              {accounts.filter((a) => a !== info.handle).map((a) => <Menu.Item key={a} onClick={() => void swap(a)}>Switch to {a}</Menu.Item>)}
-              {accounts.length < 3 && <Menu.Item onClick={() => router.push("/login")}>Add an account</Menu.Item>}
-              <Menu.Item onClick={() => void attempt(async () => { const { more } = await call<{ more: boolean }>("POST", "logout"); location.href = more ? "/dash" : "/"; })}>Sign out</Menu.Item>
-            </Menu.Popup>
-          </Menu.Root>
+      <header className="dash-bar">
+        <Brand />
+        {(editing || dirty) && <p className="dash-says" role="status" data-dirty={dirty || undefined}>{dirty ? "Not saved yet" : "All saved"}</p>}
+        <div className="dash-end">
+          {dirty && <button className="btn" data-small onClick={undo}>Undo all</button>}
+          {(editing || dirty) && <button className="btn" data-small data-main disabled={!dirty || saving} onClick={() => void save()}>{saving ? "Saving" : "Save"}</button>}
+          <a className="btn dash-open" data-small href={`/${info.handle}`} target="_blank" rel="noopener">Open page</a>
+          <details className="menu" ref={menu}>
+            <summary className="btn" data-small aria-label="Accounts">{info.handle}</summary>
+            <div>
+              <a className="small" href={`/${info.handle}`} target="_blank" rel="noopener">Open my page</a>
+              {accounts.filter((a) => a !== info.handle).map((a) => <button key={a} onClick={() => void swap(a)}>Switch to {a}</button>)}
+              {accounts.length < 3 && <Link href="/login">Add an account</Link>}
+              <button onClick={() => void attempt(async () => { const { more } = await call<{ more: boolean }>("POST", "logout"); location.href = more ? "/dash" : "/"; })}>Sign out</button>
+            </div>
+          </details>
         </div>
-      </aside>
-      <button className="btn dash-menu" onClick={() => setOpen(true)}><MenuIcon size={17} />Menu</button>
-      <div className="dash-main">{children}</div>
+      </header>
+      <nav className="dash-tabs" aria-label="Dashboard">{TABS.map(([href, label]) => { const on = href === path || (editing && label === "My page"); return <Link key={href} href={href} className="btn" data-on={on || undefined} aria-current={on ? "page" : undefined}>{label}</Link>; })}</nav>
+      {editing && <nav className="dash-tabs" data-sub aria-label="Parts of your page">{Object.entries(SECTIONS).map(([k, label]) => { const on = path === `/dash/edit/${k}`; return <Link key={k} href={`/dash/edit/${k}`} scroll={false} className="btn" data-small data-on={on || undefined} aria-current={on ? "page" : undefined}>{label}</Link>; })}</nav>}
+      {editing && <select className="in dash-pick" aria-label="Part of your page" value={path.split("/")[3]} onChange={(e) => router.push(`/dash/edit/${e.target.value}`)}>{Object.entries(SECTIONS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>}
+      <main>{children}</main>
     </div>
   );
 }

@@ -231,7 +231,7 @@ export function sweep(user: User) {
   for (const f of db().all<FileRow>("SELECT * FROM files WHERE user = ? AND hosted = 0 AND created < ?", user.id, old)) if (!used.has(f.id)) dropFile(user, f.id);
 }
 export const seenFile = (id: string) => db().run("UPDATE files SET views = views + 1 WHERE id = ?", id);
-export const embedOf = (user: User): Embed => ({ title: "", description: "", color: "#7ab8ff", ...JSON.parse(user.embed) });
+export const embedOf = (user: User): Embed => ({ title: "", description: "", color: "#ff6a45", ...JSON.parse(user.embed) });
 export const saveEmbed = (user: User, e: Embed) =>
   db().run("UPDATE users SET embed = ? WHERE id = ?", JSON.stringify({ title: String(e.title ?? "").slice(0, 80), description: String(e.description ?? "").slice(0, 200), color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : "#7ab8ff" }), user.id);
 export function newApiKey(user: User) {

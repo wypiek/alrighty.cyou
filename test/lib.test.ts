@@ -8,7 +8,7 @@ import { sniff } from "../src/server/media.ts";
 test("any input parses to a full profile", () => {
   for (const junk of [null, 4, "x", [], { links: 3, bg: "red", card: { opacity: "loud", radius: 9000 }, widgets: [null, { type: "nope" }], badges: { colors: 5 } }]) {
     const d = parseDoc(junk);
-    assert.equal(d.layout.kind, "card");
+    assert.equal(d.layout.kind, "bare");
     assert.deepEqual(parseDoc(JSON.parse(JSON.stringify(d))), d, "parsing twice changes nothing");
   }
   assert.equal(emptyDoc("Ann").name, "Ann");

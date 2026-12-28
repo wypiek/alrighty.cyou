@@ -22,10 +22,11 @@ function limit(key: string, max: number, seconds: number) {
   if (++b.n > max) throw new Oops("That's a lot of tries. Wait a few minutes and go again.", 429);
 }
 
-async function enter(user: s.User, agent: string) {
-  const held = (await tokens()).filter((t) => { const u = s.sessionUser(t); return u && u.id !== user.id; });
+/** Sessions kept alongside this person's. Asked before anything is created or changed, so a full browser costs nobody a name or a code. */
+async function others(handle: string) {
+  const held = (await tokens()).filter((t) => { const u = s.sessionUser(t); return u && u.handle.toLowerCase() !== handle.trim().toLowerCase(); });
   if (held.length >= s.MAX_ACCOUNTS) throw new Oops("Three accounts are signed in already. Sign one out first.");
-  await setTokens([s.openSession(user, agent), ...held]);
+  return held;
 }
 const token = async () => (await tokens())[0] ?? "";
 
@@ -37,22 +38,25 @@ const open: Record<string, Open> = {
   },
   "POST signup": async ({ body, ip, agent }) => {
     limit("signup:" + ip, 10, 3600);
+    const held = await others(str(body.handle));
     const { user, code } = await s.signup(str(body.handle), str(body.password));
-    await enter(user, agent);
+    await setTokens([s.openSession(user, agent), ...held]);
     return { handle: user.handle, code };
   },
   "POST login": async ({ body, ip, agent }) => {
     limit("login:" + ip, 20, 900);
     limit("login:" + str(body.handle).toLowerCase(), 20, 900);
+    const held = await others(str(body.handle));
     const { user, needsCode } = await s.login(str(body.handle), str(body.password), str(body.code) || undefined);
     if (needsCode) return { needsCode: true };
-    await enter(user, agent);
+    await setTokens([s.openSession(user, agent), ...held]);
     return { handle: user.handle };
   },
   "POST recover": async ({ body, ip, agent }) => {
     limit("recover:" + ip, 10, 3600);
+    const held = await others(str(body.handle));
     const { user, code } = await s.recover(str(body.handle), str(body.code), str(body.password));
-    await enter(user, agent);
+    await setTokens([s.openSession(user, agent), ...held]);
     return { handle: user.handle, code };
   },
   "POST logout": async () => {

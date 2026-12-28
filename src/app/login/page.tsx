@@ -1,7 +1,7 @@
 import { AuthForm } from "@/site/AuthForm";
-import { AuthPage } from "@/site/AuthPage";
+import { Site } from "@/site/Brand";
 
 export const metadata = { title: "Sign in | alrighty.cyou" };
 export default function Page() {
-  return <AuthPage line={<>Alrighty,<br />you’re<br />back.</>}><AuthForm kind="login" next="/dash" /></AuthPage>;
+  return <Site nav={<></>}><AuthForm kind="login" next="/dash" /></Site>;
 }

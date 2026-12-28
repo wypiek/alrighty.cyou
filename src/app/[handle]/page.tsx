@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 export async function generateViewport({ params }: P) {
   const hit = find((await params).handle);
-  return { themeColor: hit ? docOf(hit.user).meta.color : "#1d4ed8" };
+  return { themeColor: hit ? docOf(hit.user).meta.color : "#c4e3d0" };
 }
 
 export default async function Page({ params }: P) {

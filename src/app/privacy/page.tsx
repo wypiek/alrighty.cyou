@@ -1,13 +1,12 @@
 import { me } from "@/server/session";
-import { Bar } from "@/site/Brand";
+import { Site } from "@/site/Brand";
 
 export const metadata = { title: "Privacy | alrighty.cyou" };
 export default async function Page() {
   return (
-    <>
-      <Bar signedIn={!!(await me())} />
+    <Site signedIn={!!(await me())}>
       <main className="page prose">
-        <h1 className="flared">What we keep</h1>
+        <h1 className="big">What we keep</h1>
         <h2>If you have a page</h2>
         <p>Your name, a scrambled copy of your password, what you put on your page, and the files, pastes and templates you save. We don’t ask for an email address. We also keep the browser name and dates for each place you’re signed in, so you can see them and sign them out.</p>
         <h2>If you visit a page</h2>
@@ -19,6 +18,6 @@ export default async function Page() {
         <h2>Leaving</h2>
         <p>You can download everything we hold, or delete your account, from your account page. Deleting removes your page, files, pastes, templates and numbers straight away.</p>
       </main>
-    </>
+    </Site>
   );
 }

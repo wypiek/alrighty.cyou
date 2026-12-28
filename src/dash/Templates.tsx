@@ -24,7 +24,7 @@ export function Templates({ mine, recent }: { mine: Template[]; recent: Template
   });
   return (
     <div className="plain">
-      <div className="plain-head"><h1 className="flared">Templates</h1><Link href="/templates" className="btn">See what people shared</Link></div>
+      <div className="plain-head"><h1 className="big">Templates</h1><Link href="/templates" className="btn">See what people shared</Link></div>
       <Group title={form.id ? "Edit template" : "Share your look"} note="A template copies your colours, layout, fonts, effects, background and music. Your name, links and bio stay yours.">
         <Two><Text label="Name" value={form.name} set={(v) => setForm({ ...form, name: v })} max={40} /><Text label="Tags" value={form.tags} set={(v) => setForm({ ...form, tags: v })} hint="dark, rain, minimal" note="Up to five, with commas between" /></Two>
         <Seg label="Who can use it" value={form.visibility} set={(v) => setForm({ ...form, visibility: v })} options={WHO} />

@@ -1,8 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Toast, useToast } from "@/components/liquikit/toast";
-import { GlassThemeProvider } from "@/components/liquikit/glass";
 import { parseDoc, type Doc } from "@/lib/doc";
 import { call, message } from "@/lib/client";
 import type { Info } from "@/profile/ProfileView";
@@ -19,17 +17,17 @@ const Ctx = createContext<Page | null>(null);
 export const usePage = () => useContext(Ctx)!;
 const DRAFT = "alrighty-draft";
 
-export function Provider(p: { doc: Doc; info: Info; children: ReactNode }) {
-  return <GlassThemeProvider theme="dark"><Toast.Provider timeout={3200}><Inner {...p} /><Toast.Viewport theme="dark" /></Toast.Provider></GlassThemeProvider>;
-}
-function Inner({ doc: first, info, children }: { doc: Doc; info: Info; children: ReactNode }) {
+export function Provider({ doc: first, info, children }: { doc: Doc; info: Info; children: ReactNode }) {
   const [saved, setSaved] = useState(first);
   const [doc, setDoc] = useState(first);
   const [saving, setSaving] = useState(false);
-  const toast = useToast();
-  const add = useRef(toast.add);
-  add.current = toast.add;
-  const say = useCallback((title: string, description?: string) => { add.current({ title, description }); }, []);
+  const [toast, setToast] = useState<{ title: string; more?: string } | null>(null);
+  const say = useCallback((title: string, more?: string) => setToast({ title, more }), []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
   const dirty = useMemo(() => JSON.stringify(doc) !== JSON.stringify(saved), [doc, saved]);
   const now = useRef(doc);
   now.current = doc;
@@ -74,5 +72,5 @@ function Inner({ doc: first, info, children }: { doc: Doc; info: Info; children:
   const value = useMemo<Page>(() => ({
     doc, info, dirty, saving, set, save, say, attempt, undo: () => setDoc(saved), replace: (d) => { setSaved(d); setDoc(d); },
   }), [doc, info, dirty, saving, saved, set, save, say, attempt]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>{children}<div role="status">{toast && <div className="toast"><b>{toast.title}</b>{toast.more && <span>{toast.more}</span>}</div>}</div></Ctx.Provider>;
 }

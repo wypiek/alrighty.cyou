@@ -19,7 +19,7 @@ export type Info = { handle: string; uid: number; created: number; views: number
 type Mode = "live" | "preview";
 
 const mixin = (hex: string, pct: number) => `color-mix(in srgb, ${hex} ${pct}%, transparent)`;
-export const fontStack = (f: string) => (f === "custom" ? '"pf-custom", var(--font-ui)' : f === "commissioner" ? "var(--font-ui)" : `"${f}", var(--font-ui)`);
+export const fontStack = (f: string) => (f === "custom" ? '"pf-custom", var(--font-ui)' : f === "rubik" ? "var(--font-ui)" : f === "commissioner" ? '"Commissioner Variable", var(--font-ui)' : `"${f}", var(--font-ui)`);
 
 export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: Mode }) {
   const still = useReducedMotion() ?? false;
@@ -56,7 +56,8 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
     "--fs": `${doc.font.size}px`, "--ns": `${doc.font.nameSize}px`, "--ls": `${doc.font.spacing / 100}em`,
     "--glow": doc.glow.color, "--g-name": `${doc.glow.name * 0.22}px`, "--g-icon": `${doc.glow.icons * 0.16}px`, "--g-badge": `${doc.glow.badges * 0.14}px`, "--g-ava": `${doc.glow.avatar * 0.5}px`,
     "--name-font": fontStack(doc.font.nameFamily), "--name-w": doc.font.weight === "bold" ? 700 : 400,
-    "--wbg": doc.color.swap ? doc.color.accent : mixin(doc.color.text, 7), "--wt": doc.color.swap ? inkOn(doc.color.accent) : doc.color.text,
+    "--cap": doc.color.cap, "--cap-t": doc.color.capText, "--plate": doc.color.plate, "--hover": doc.color.hover, "--hover-t": doc.color.hoverText,
+    "--wbg": L.button === "key" ? doc.color.cap : doc.color.swap ? doc.color.accent : mixin(doc.color.text, 7), "--wt": L.button === "key" ? doc.color.capText : doc.color.swap ? inkOn(doc.color.accent) : doc.color.text,
     fontFamily: fontStack(doc.font.family),
     cursor: doc.cursor.image ? `url("${doc.cursor.image}"), auto` : undefined,
   } as CSSProperties;
@@ -69,7 +70,7 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
   const Body = { card: CardLayout, tabs: TabsLayout, bare: BareLayout, banner: BannerLayout, folio: FolioLayout }[L.kind];
 
   return (
-    <div className="pf" data-live={mode === "live" || undefined} data-layout={L.kind} data-align={L.align} data-place={L.place} data-cursor={doc.cursor.image ? "" : undefined} data-open={open || undefined} style={style}>
+    <div className="pf" data-live={mode === "live" || undefined} data-buttons={L.button} data-layout={L.kind} data-align={L.align} data-place={L.place} data-cursor={doc.cursor.image ? "" : undefined} data-open={open || undefined} style={style}>
       {doc.font.custom && <style>{`@font-face{font-family:"pf-custom";src:url("${doc.font.custom}");font-display:swap}`}</style>}
       <Stage bg={doc.bg} still={still} open={open} />
       {/* remount on opening, so the entrance plays when there is someone to see it */}
@@ -89,8 +90,9 @@ export function ProfileView({ doc, info, mode }: { doc: Doc; info: Info; mode: M
 }
 
 function inkOn(hex: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#10141a" : "#ffffff";
+  const [r, g, b] = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2);
+  // The luminance at which black and white lettering read equally well.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#14191a" : "#ffffff";
 }
 
 function useTitle(doc: Doc, handle: string, on: boolean) {
@@ -255,6 +257,8 @@ function Panel({ doc, children, className = "", bare }: { doc: Doc; children: Re
 
 function Ava({ doc, info, presence }: Parts) {
   const src = (doc.discord.avatar && presence?.avatar) || doc.avatar;
+  // These two have a gap where the picture goes, so a letter stands in for it.
+  if (!src && doc.layout.kind !== "banner" && doc.layout.kind !== "folio") return null;
   return (
     <span className="pf-ava">
       {src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : <span className="pf-initial">{[...(doc.name || info.handle)][0]?.toUpperCase()}</span>}
@@ -314,11 +318,11 @@ function Facts({ doc, info }: Parts) {
 
 function LinkItem({ l, doc, go, say, row }: { l: LinkT; row?: boolean } & Pick<Parts, "doc" | "go" | "say">) {
   const p = platform(l.platform), url = linkUrl(l), copies = l.copy || !url;
-  const color = l.color || (doc.color.mono ? doc.color.icon : iconColor(l.platform));
+  const color = l.color || (row && l.bright ? "currentColor" : row && doc.layout.button === "key" && doc.color.mono ? "currentColor" : doc.color.mono ? doc.color.icon : iconColor(l.platform));
   const label = l.label || p.label;
   const icon = l.icon ? <img src={l.icon} alt="" className="pf-own" /> : <Glyph id={p.id} color={color} />;
-  const inner = <>{icon}{row && <span className="pf-row-label">{label}</span>}{row && copies && <span className="pf-row-value">{l.value}</span>}</>;
-  const common = { className: row ? "pf-row" : "pf-icon", "data-glow": l.glow || undefined, "data-tip": row ? undefined : copies ? `${label}: ${l.value}` : label, "aria-label": copies ? `Copy ${label}` : label };
+  const inner = <>{icon}{row && <span className="pf-row-label">{label}{(l.note || (copies && l.value !== label)) && <small>{l.note || l.value}</small>}</span>}</>;
+  const common = { className: row ? "pf-row" : "pf-icon", "data-bright": (row && l.bright) || undefined, "data-glow": l.glow || undefined, "data-tip": row ? undefined : copies ? `${label}: ${l.value}` : label, "aria-label": copies ? `Copy ${label}` : label };
   if (copies) return <button {...common} onClick={() => { go(l); navigator.clipboard?.writeText(l.value).then(() => say(`Copied ${label}`), () => say(l.value)); }}>{inner}</button>;
   return <a {...common} href={url} target="_blank" rel="noopener noreferrer nofollow" onClick={() => go(l)}>{inner}</a>;
 }

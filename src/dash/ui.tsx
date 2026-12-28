@@ -1,12 +1,9 @@
 "use client";
 
-import { GripVertical, Trash2, Upload as UploadIcon } from "lucide-react";
+import { Trash2, Upload as UploadIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Select } from "@/components/liquikit/select";
-import { Slider } from "@/components/liquikit/slider";
-import { Switch } from "@/components/liquikit/switch";
-import { SegmentedControl } from "@/components/liquikit/segmented-control";
 import { upload } from "@/lib/client";
+import { Keys, type Opt } from "@/site/Keys";
 import { usePage } from "./context";
 
 export const Group = ({ title, note, children, action }: { title: string; note?: ReactNode; children: ReactNode; action?: ReactNode }) => (
@@ -24,23 +21,19 @@ export function Text({ label, value, set, max, hint, note, area, type }: { label
   const p = { className: "in", value, maxLength: max, placeholder: hint, onChange: (e: { target: { value: string } }) => set(e.target.value) };
   return <Field label={label} note={note}>{area ? <textarea {...p} rows={area} /> : <input {...p} type={type} />}</Field>;
 }
-export function Toggle({ label, note, on, set }: { label: string; note?: string; on: boolean; set: (v: boolean) => void }) {
-  const id = useId();
-  return (
-    <div className="row">
-      <span><span id={id}>{label}</span>{note && <small>{note}</small>}</span>
-      <Switch aria-labelledby={id} checked={on} onCheckedChange={(v) => set(v)} />
-    </div>
-  );
-}
-export function Range({ label, value, set, min = 0, max = 100, step = 1, unit = "" }: { label: string; value: number; set: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) {
-  return (
-    <div className="rng">
-      <span>{label}</span><output>{value}{unit}</output>
-      <Slider aria-label={label} value={value} min={min} max={max} step={step} onValueChange={(v) => set(v)} thumbHeight={20} trackHeight={5} />
-    </div>
-  );
-}
+export const Toggle = ({ label, note, on, set }: { label: string; note?: string; on: boolean; set: (v: boolean) => void }) => (
+  <label className="row">
+    <input type="checkbox" role="switch" className="sr-only" checked={on} onChange={(e) => set(e.target.checked)} aria-label={label} />
+    <span className="btn" aria-hidden>{on ? "On" : "Off"}</span>
+    <span>{label}{note && <small>{note}</small>}</span>
+  </label>
+);
+export const Range = ({ label, value, set, min = 0, max = 100, step = 1, unit = "" }: { label: string; value: number; set: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) => (
+  <label className="rng">
+    <span>{label}</span><output>{value}{unit}</output>
+    <input type="range" aria-label={label} value={value} min={min} max={max} step={step} style={{ "--p": `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => set(+e.target.value)} />
+  </label>
+);
 export function Color({ label, value, set, clear }: { label: string; value: string; set: (v: string) => void; clear?: boolean }) {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
@@ -56,32 +49,13 @@ export function Color({ label, value, set, clear }: { label: string; value: stri
     </div>
   );
 }
-type Opt = readonly [string, string];
-export function Pick({ label, value, set, options, note }: { label: string; value: string; set: (v: string) => void; options: readonly Opt[]; note?: ReactNode }) {
-  return (
-    <div className="fld">
-      <span>{label}</span>
-      <Select.Root value={value} onValueChange={(v) => v !== null && set(String(v))} items={options.map(([v, l]) => ({ value: v, label: l }))}>
-        <Select.Trigger block aria-label={label} className="pick" />
-        <Select.Popup className="pick-pop">{options.map(([v, l]) => <Select.Item key={v} value={v}>{l}</Select.Item>)}</Select.Popup>
-      </Select.Root>
-      {note && <small>{note}</small>}
-    </div>
-  );
-}
-export function Seg({ label, value, set, options }: { label: string; value: string; set: (v: string) => void; options: readonly Opt[] }) {
-  return <div className="fld"><span>{label}</span><SegmentedControl aria-label={label} value={value} onValueChange={(v) => set(v)} options={options.map(([v, l]) => ({ value: v, label: l }))} height={38} /></div>;
-}
+export const Pick = ({ label, value, set, options, note }: { label: string; value: string; set: (v: string) => void; options: readonly Opt[]; note?: ReactNode }) => (
+  <Field label={label} note={note}><select className="in" value={value} onChange={(e) => set(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+);
+type Choice = { label: string; value: string; set: (v: string) => void; options: readonly Opt[]; render?: (v: string, l: string) => ReactNode };
+export const Seg = (p: Choice) => <Keys small className="tiles" quiet={!p.label} {...p} />;
 /** Every choice in view at once, for things people want to flick through. */
-export function Tiles({ label, value, set, options, render }: { label: string; value: string; set: (v: string) => void; options: readonly Opt[]; render?: (v: string, l: string) => ReactNode }) {
-  const name = useId();
-  return (
-    <fieldset className="tiles" data-rich={render ? "" : undefined}>
-      <legend>{label}</legend>
-      {options.map(([v, l]) => <label key={v} data-on={v === value || undefined}><input type="radio" name={name} checked={v === value} onChange={() => set(v)} />{render ? render(v, l) : l}</label>)}
-    </fieldset>
-  );
-}
+export const Tiles = Seg;
 
 const ACCEPT: Record<string, string> = {
   background: "image/png,image/jpeg,image/gif,image/webp,image/avif,video/mp4,video/webm", image: "image/png,image/jpeg,image/gif,image/webp,image/avif",
@@ -151,7 +125,7 @@ export function Sortable<T extends { id: string }>({ items, set, children, label
         <li key={t.id} data-drag={drag === t.id || undefined}>
           {children(t, (
             <button type="button" className="grip" aria-label={`Move ${label(t)}. Use the arrow keys.`} onPointerDown={(e) => start(e, t.id)}
-              onKeyDown={(e) => { const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (d) { e.preventDefault(); move(i, i + d); } }}><GripVertical size={17} /></button>
+              onKeyDown={(e) => { const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0; if (d) { e.preventDefault(); move(i, i + d); } }}><i /></button>
           ))}
         </li>
       ))}

@@ -8,8 +8,8 @@ import { useFree } from "./Claim";
 
 type Kind = "signup" | "login" | "recover";
 const WORDS = {
-  signup: { title: "Get your page", go: "Create my page" },
-  login: { title: "Sign in", go: "Sign in" },
+  signup: { title: "Make it yours", go: "Make my page" },
+  login: { title: "Welcome back", go: "Sign in" },
   recover: { title: "Get back in", go: "Set new password" },
 };
 
@@ -43,38 +43,39 @@ export function AuthForm({ kind, name: first = "", next = "/dash/edit/profile" }
 
   if (saved)
     return (
-      <div className="grid gap-5">
-        <h1 className="flared text-[40px]">Keep this safe</h1>
-        <p className="text-muted-foreground leading-relaxed">This is your recovery code. We don’t ask for an email, so it’s the only way back in if you forget your password. We can’t show it again.</p>
-        <button type="button" className="in !h-auto !py-5 text-center text-[21px] font-semibold tracking-wide" onClick={() => navigator.clipboard?.writeText(saved.code).then(() => setCopied(true))} aria-label="Copy the recovery code">{saved.code}</button>
+      <main className="card-form">
+        <h1 className="big">Keep this safe</h1>
+        <p>We don’t ask for your email, so this is the only way back in if you forget your password. We can’t show it again.</p>
+        <p className="code">{saved.code}</p>
         <div className="flex gap-3">
           <button className="btn" type="button" onClick={() => navigator.clipboard?.writeText(saved.code).then(() => setCopied(true))}>{copied ? "Copied" : "Copy code"}</button>
-          <button className="btn grow" data-main type="button" onClick={go}>I’ve saved it</button>
+          <button className="btn" data-main type="button" onClick={go}>I’ve saved it</button>
         </div>
-      </div>
+      </main>
     );
 
   return (
-    <div className="grid gap-7">
-      <h1 className="flared text-[44px]">{WORDS[kind].title}</h1>
+    <main className="card-form">
+      <h1 className="big">{WORDS[kind].title}</h1>
       <form onSubmit={submit}>
-        <label>Name
-          <input className="in" name="handle" value={name} onChange={(e) => setName(e.target.value.trim())} autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={24} autoFocus={!first} />
-          {kind === "signup" && <span className="text-[13.5px] font-normal text-muted-foreground" aria-live="polite">{name && free?.problem ? free.problem : `alrighty.cyou/${name || "yourname"}`}</span>}
+        <label>Your name here
+          <span className="in"><span aria-hidden>alrighty.cyou/</span><input name="handle" value={name} onChange={(e) => setName(e.target.value.trim())} aria-label="Name" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={24} autoFocus={!first} /></span>
+          {name && free?.problem && <span className="note" data-bad aria-live="polite">{free.problem}</span>}
         </label>
         {kind === "recover" && <label>Recovery code<input className="in" name="code" placeholder="abcd-efgh-jkmn-pqrs" autoComplete="off" autoCapitalize="none" required /></label>}
         <label>{kind === "recover" ? "New password" : "Password"}
           <input className="in" type="password" name="password" autoComplete={kind === "login" ? "current-password" : "new-password"} minLength={kind === "login" ? undefined : 8} required autoFocus={!!first} />
-          {kind !== "login" && <span className="text-[13.5px] font-normal text-muted-foreground">8 characters or more</span>}
+          {kind !== "login" && <span className="note font-normal">At least 8 characters</span>}
         </label>
         {needsCode && <label>Code from your authenticator app<input className="in" name="code" inputMode="text" autoComplete="one-time-code" autoFocus required /></label>}
         {error && <p className="err" role="alert">{error}</p>}
-        <button className="btn !h-12 !text-base" data-main disabled={busy}>{busy ? "One moment" : WORDS[kind].go}</button>
+        <button className="btn" data-main disabled={busy}>{busy ? "One second" : WORDS[kind].go}</button>
       </form>
-      <p className="text-[14.5px] text-muted-foreground flex flex-wrap gap-x-5 gap-y-2 [&_a]:text-foreground [&_a]:underline [&_a]:underline-offset-4">
-        {kind !== "login" && <span>Already have a page? <Link href="/login">Sign in</Link></span>}
-        {kind === "login" && <><span>New here? <Link href="/signup">Get a page</Link></span><Link href="/recover">Forgot your password?</Link></>}
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
+        {kind === "signup" && <span>Already have a page? <Link className="link" href="/login">Sign in</Link></span>}
+        {kind === "login" && <><Link className="link" href="/recover">Forgot your password?</Link><Link className="link" href="/signup">Make a page</Link></>}
+        {kind === "recover" && <span>Remembered it? <Link className="link" href="/login">Sign in</Link></span>}
       </p>
-    </div>
+    </main>
   );
 }

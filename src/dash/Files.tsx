@@ -39,7 +39,7 @@ export function Files({ files, embed: first, used, quota, hasKey }: { files: Fil
   };
   return (
     <div className="plain">
-      <div className="plain-head"><h1 className="flared">Files</h1><button className="btn" data-main onClick={() => input.current?.click()}><Upload size={16} />Upload</button></div>
+      <div className="plain-head"><h1 className="big">Files</h1><button className="btn" data-main onClick={() => input.current?.click()}><Upload size={16} />Upload</button></div>
       <input ref={input} type="file" multiple hidden accept="image/*,video/mp4,video/webm,audio/*" onChange={(e) => { void take(e.target.files); e.target.value = ""; }} />
       <p className="grp-note">Images, videos and sounds with a link you can paste anywhere. You’ve used {mb(used)} of {mb(quota)}.</p>
       <div className="tools">
@@ -69,7 +69,7 @@ export function Files({ files, embed: first, used, quota, hasKey }: { files: Fil
           <button className="btn justify-self-start" onClick={() => void attempt(async () => { await call("PUT", "embed", embed); say("Saved"); })}>Save</button>
         </Group>
         <Group title="Upload from other apps" note="ShareX, and anything else that can send a file, can upload straight here with a key.">
-          {key ? <><code className="in block !h-auto py-2 break-all">{key}</code><p className="grp-note">Copy it now. It won’t be shown again.</p><button className="btn justify-self-start" onClick={sharex}>Download ShareX setup</button></>
+          {key ? <><code className="code">{key}</code><p className="grp-note">Copy it now. It won’t be shown again.</p><button className="btn justify-self-start" onClick={sharex}>Download ShareX setup</button></>
             : <button className="btn justify-self-start" onClick={() => (!hasKey || confirm("Your old key will stop working. Make a new one?")) && void attempt(async () => setKey((await call<{ key: string }>("POST", "key")).key))}>{hasKey ? "Make a new key" : "Make a key"}</button>}
         </Group>
       </div>

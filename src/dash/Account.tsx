@@ -28,7 +28,7 @@ export function Account({ aliases, sessions, twoStep, max }: { aliases: string[]
   };
   return (
     <div className="plain">
-      <div className="plain-head"><h1 className="flared">Account</h1></div>
+      <div className="plain-head"><h1 className="big">Account</h1></div>
       <div className="halves">
         <Group title="Your name" note={`You’re alrighty.cyou/${info.handle}. If you change it, the old name is free for anyone to take.`}>
           <form className="grid gap-3" onSubmit={form("rename", () => { location.reload(); })}>
@@ -51,7 +51,7 @@ export function Account({ aliases, sessions, twoStep, max }: { aliases: string[]
             : <button className="btn justify-self-start" onClick={() => void attempt(async () => setSetup(await call("POST", "totp", { step: "start" })))}>Set it up</button>}
         </Group>
         <Group title="Recovery code" note="The way back in if you forget your password. Making a new one cancels the old one.">
-          {recovery ? <code className="in block !h-auto py-3 text-lg">{recovery}</code> : <form className="grid gap-3" onSubmit={form("recovery", (r) => setRecovery(r.code as string))}><Pass /><Go>Make a new code</Go></form>}
+          {recovery ? <code className="code">{recovery}</code> : <form className="grid gap-3" onSubmit={form("recovery", (r) => setRecovery(r.code as string))}><Pass /><Go>Make a new code</Go></form>}
         </Group>
         <Group title="Where you’re signed in">
           <ul className="grid gap-3">{sessions.map((s) => <li key={s.id} className="flex items-center gap-3"><span className="grow"><b className="font-semibold">{agentName(s.agent)}</b><small className="block text-muted-foreground">{s.current ? "This device" : `Last seen ${new Date(s.seen).toLocaleDateString("en", { day: "numeric", month: "long" })}`}</small></span>{!s.current && <button className="btn" data-small onClick={() => void attempt(async () => { await call("DELETE", "session/" + s.id); router.refresh(); })}>Sign out</button>}</li>)}</ul>

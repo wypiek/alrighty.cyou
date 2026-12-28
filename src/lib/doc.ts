@@ -35,7 +35,7 @@ export const JOINED = ["none", "short", "long", "relative"] as const;
 export const TITLE_FX = ["none", "type", "scroll", "blink"] as const;
 export const ENTER_ICONS = ["none", "hand", "power", "play", "lock", "down", "heart"] as const;
 export const FONTS = [
-  ["commissioner", "Commissioner"], ["bricolage-grotesque", "Bricolage"], ["lexend", "Lexend"], ["syne", "Syne"],
+  ["rubik", "Rubik"], ["commissioner", "Commissioner"], ["bricolage-grotesque", "Bricolage"], ["lexend", "Lexend"], ["syne", "Syne"],
   ["unbounded", "Unbounded"], ["orbitron", "Orbitron"], ["fredoka", "Fredoka"], ["baloo-2", "Baloo"],
   ["comic-neue", "Comic Neue"], ["caveat", "Caveat"], ["permanent-marker", "Marker"], ["fraunces", "Fraunces"],
   ["playfair-display", "Playfair"], ["instrument-serif", "Instrument Serif"], ["special-elite", "Typewriter"],
@@ -47,15 +47,17 @@ export const WIDGETS = [
   "telegram", "lastfm", "weather", "clock", "countdown", "image", "note",
 ] as const;
 
-const font = z.enum(FONTS.map((f) => f[0]) as [string, ...string[]]).catch("commissioner");
+const font = z.enum(FONTS.map((f) => f[0]) as [string, ...string[]]).catch("rubik");
 
 export const Link = section({
   id,
   platform: z.string().regex(/^[a-z0-9]{1,24}$/).catch("website"),
   value: text(500),
   label: text(60),
+  note: text(80), // a small line under the label, on buttons
+  bright: flag(false), // the one key that stands out
   hidden: flag(false),
-  button: flag(false), // a full-width row instead of an icon
+  button: flag(true), // a full-width row instead of an icon
   copy: flag(false), // press copies the value instead of opening it
   icon: asset,
   color: hex("").or(z.literal("")).catch(""),
@@ -92,23 +94,24 @@ export const Doc = section({
   }),
   links: list(Link, 80),
   layout: section({
-    kind: pick(LAYOUTS, "card"),
-    align: pick(["left", "center", "right"], "center"),
-    width: num(320, 960, 440),
-    place: pick(["top", "middle", "bottom"], "middle"),
+    kind: pick(LAYOUTS, "bare"),
+    align: pick(["left", "center", "right"], "left"),
+    width: num(320, 960, 480),
+    place: pick(["top", "middle", "bottom"], "top"),
     avatarSize: num(48, 200, 104),
-    avatarRadius: num(0, 50, 50),
+    avatarRadius: num(0, 50, 14),
     bannerRadius: num(0, 40, 16),
     bannerHeight: num(80, 320, 150),
     iconSize: num(16, 48, 26),
     gap: num(4, 32, 14),
-    buttonRadius: num(0, 32, 14),
+    buttonRadius: num(0, 32, 16),
+    button: pick(["key", "flat"], "key"), // a cap on a plate that presses down, or a plain box
     first: pick(["links", "widgets"], "links"),
   }),
   bg: section({
-    color: hex("#1a1f29"),
-    color2: hex("#2c3a55"),
-    gradient: flag(true),
+    color: hex("#c4e3d0"),
+    color2: hex("#ffd23f"),
+    gradient: flag(false),
     angle: num(0, 360, 160),
     media: asset,
     fit: pick(["cover", "contain", "tile"], "cover"),
@@ -116,35 +119,40 @@ export const Doc = section({
     blur: num(0, 60, 0),
     drift: flag(false), // the background follows the pointer a little
     effect: pick(BG_EFFECTS, "none"),
-    effectColor: hex("#ffffff"),
+    effectColor: hex("#1e6b4a"),
     amount: num(5, 100, 45),
     speed: num(10, 200, 100),
   }),
   card: section({
     show: flag(true),
-    color: hex("#10141c"),
-    color2: hex("#24304a"),
+    color: hex("#e4f0e8"),
+    color2: hex("#ffd23f"),
     gradient: flag(false),
     angle: num(0, 360, 180),
-    opacity: num(0, 100, 55),
-    blur: num(0, 60, 16),
+    opacity: num(0, 100, 100),
+    blur: num(0, 60, 0),
     glass: flag(false),
     radius: num(0, 60, 26),
     padding: num(12, 56, 30),
-    border: num(0, 8, 1),
-    borderColor: hex("#ffffff"),
-    borderOpacity: num(0, 100, 14),
+    border: num(0, 8, 2),
+    borderColor: hex("#1e6b4a"),
+    borderOpacity: num(0, 100, 100),
     borderFx: pick(BORDER_FX, "none"),
-    borderFxColor: hex("#7ab8ff"),
-    borderFxColor2: hex("#ff9ec4"),
-    shadow: num(0, 100, 40),
+    borderFxColor: hex("#ff6a45"),
+    borderFxColor2: hex("#ffd23f"),
+    shadow: num(0, 100, 0),
     tilt: num(0, 30, 0),
   }),
   color: section({
-    accent: hex("#7ab8ff"),
-    text: hex("#f3f5f8"),
-    muted: hex("#a9b2c1"),
-    icon: hex("#ffffff"),
+    accent: hex("#ff6a45"),
+    text: hex("#14241b"),
+    muted: hex("#3f5a4a"),
+    icon: hex("#14241b"),
+    cap: hex("#fbfffc"), // a key, its lettering, the plate under it, and the key under a pointer
+    capText: hex("#14241b"),
+    plate: hex("#1e6b4a"),
+    hover: hex("#ffd23f"),
+    hoverText: hex("#14241b"),
     mono: flag(true), // every icon in the icon colour, else brand colours
     swap: flag(false), // widgets filled with the accent
   }),
@@ -152,14 +160,14 @@ export const Doc = section({
     family: font,
     nameFamily: font,
     custom: asset,
-    size: num(12, 22, 15),
-    nameSize: num(16, 96, 30),
+    size: num(12, 22, 17),
+    nameSize: num(16, 96, 34),
     spacing: num(-10, 40, 0),
     weight: pick(["regular", "bold"], "bold"),
   }),
-  nameFx: section({ kind: pick(NAME_EFFECTS, "none"), color: hex("#ffffff"), color2: hex("#7ab8ff"), at: flag(false) }),
-  glow: section({ name: num(0, 100, 0), icons: num(0, 100, 0), badges: num(0, 100, 0), avatar: num(0, 100, 0), color: hex("#7ab8ff") }),
-  cursor: section({ image: asset, effect: pick(CURSOR_EFFECTS, "none"), color: hex("#ffffff"), click: pick(CLICK_EFFECTS, "none"), clickColor: hex("#7ab8ff") }),
+  nameFx: section({ kind: pick(NAME_EFFECTS, "none"), color: hex("#14241b"), color2: hex("#ff6a45"), at: flag(false) }),
+  glow: section({ name: num(0, 100, 0), icons: num(0, 100, 0), badges: num(0, 100, 0), avatar: num(0, 100, 0), color: hex("#ff6a45") }),
+  cursor: section({ image: asset, effect: pick(CURSOR_EFFECTS, "none"), color: hex("#ff6a45"), click: pick(CLICK_EFFECTS, "none"), clickColor: hex("#1e6b4a") }),
   enter: section({
     on: flag(false),
     text: text(80, "click to enter"),
@@ -185,7 +193,7 @@ export const Doc = section({
     hidden: list(text(32), 40),
     colors: z.record(z.string().max(32), hex("#ffffff")).catch({}),
     mono: flag(false),
-    color: hex("#ffffff"),
+    color: hex("#14241b"),
     custom: list(Custom, 10),
   }),
   discord: section({
@@ -197,7 +205,7 @@ export const Doc = section({
     idle: text(60),
   }),
   show: section({ views: flag(true), joined: pick(JOINED, "none"), uid: flag(false), share: flag(true), board: flag(true) }),
-  meta: section({ title: text(70), description: text(180), image: asset, overlay: flag(true), favicon: asset, color: hex("#7ab8ff"), titleFx: pick(TITLE_FX, "none"), index: flag(true) }),
+  meta: section({ title: text(70), description: text(180), image: asset, overlay: flag(true), favicon: asset, color: hex("#ff6a45"), titleFx: pick(TITLE_FX, "none"), index: flag(true) }),
 });
 
 export type Doc = z.infer<typeof Doc>;

@@ -20,7 +20,7 @@ export function Pastes({ pastes }: { pastes: Paste[] }) {
   });
   return (
     <div className="plain">
-      <div className="plain-head"><h1 className="flared">Pastes</h1>{cur.id && <button className="btn" onClick={() => setCur({ id: "", title: "", body: "" })}>New paste</button>}</div>
+      <div className="plain-head"><h1 className="big">Pastes</h1>{cur.id && <button className="btn" onClick={() => setCur({ id: "", title: "", body: "" })}>New paste</button>}</div>
       <p className="grp-note">Text and code with its own link. Anyone with the link can read it.</p>
       <div className="paste">
         <div className="grid gap-3">

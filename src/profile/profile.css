@@ -99,8 +99,28 @@
 .pf-row:hover { background: color-mix(in srgb, var(--wbg), var(--wt) 9%); transform: translateY(-1px); }
 .pf-row:active { transform: scale(.985); }
 .pf-row .pf-glyph, .pf-row .pf-own { width: 21px; height: 21px; }
-.pf-row-label { font-weight: 600; min-width: 0; }
-.pf-row-value { margin-left: auto; opacity: .7; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9em; }
+.pf-row-label { flex: 1; font-weight: 600; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.pf-row-label small { display: block; font-size: .85em; font-weight: 400; opacity: .8; }
+
+/* Keys: a cap on a plate. It changes only colour under a pointer and goes flush when pressed. */
+.pf[data-buttons="key"] .pf-rows { gap: var(--gap); }
+.pf[data-buttons="key"] .pf-row { min-height: 52px; margin-bottom: 7px; box-shadow: 0 7px 0 var(--plate); justify-content: center; text-align: center; transition: transform .22s cubic-bezier(.2, .9, .3, 1), box-shadow .22s cubic-bezier(.2, .9, .3, 1), background-color .16s, color .16s; }
+.pf[data-buttons="key"] .pf-row::after { content: ""; width: 21px; flex: none; }
+.pf-row[data-bright] { --wbg: var(--a); --wt: var(--a-ink); }
+.pf[data-buttons="key"] .pf-row[data-bright] { --plate: color-mix(in oklab, var(--a), #000 38%); }
+.pf[data-buttons="key"] .pf-row:hover { background: var(--hover); color: var(--hover-t) !important; transform: none; }
+.pf[data-buttons="key"] .pf-row:hover .pf-glyph { background: currentColor !important; }
+.pf[data-buttons="key"] .pf-row:active { transform: translateY(7px); box-shadow: 0 0 0 var(--plate); }
+.pf[data-buttons="key"] :is(.pf-widget:not([data-flush]), .pf-player, .pf-skills li, .pf-projects > *) { box-shadow: inset 0 0 0 2px var(--plate); }
+.pf[data-buttons="key"] .pf-slim .pf-player { box-shadow: none; }
+.pf[data-buttons="key"] :is(.pf-share > button, .pf-volume) { background: var(--cap); color: var(--cap-t); backdrop-filter: none; border-radius: 12px; box-shadow: 0 5px 0 var(--plate); }
+.pf[data-buttons="key"] .pf-share > button:hover { background: var(--hover); color: var(--hover-t); }
+.pf[data-buttons="key"] .pf-share > button:active { transform: translateY(5px); box-shadow: 0 0 0 var(--plate); }
+.pf[data-buttons="key"] .pf-tablist { padding: 0; gap: 8px; background: none; border-radius: 0; }
+.pf[data-buttons="key"] .pf-tablist::before { display: none; }
+.pf[data-buttons="key"] .pf-tablist button { padding: 9px 12px; margin-bottom: 5px; background: var(--cap); color: var(--cap-t); border-radius: var(--btn-r); box-shadow: 0 5px 0 var(--plate); }
+.pf[data-buttons="key"] .pf-tablist [aria-selected="true"] { transform: translateY(5px); background: var(--cap-t); color: var(--cap); box-shadow: none; }
+
 
 .pf-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: calc(var(--gap) * .7); width: 100%; text-align: left; }
 .pf-widgets > * { min-width: 0; }
@@ -149,7 +169,7 @@
 .pf input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: currentColor; }
 
 .pf-tabs { max-width: max(var(--w), 420px); }
-.pf-tabs .pf-stack, .pf-wide .pf-stack { align-items: stretch; }
+.pf:is([data-align]) :is(.pf-tabs, .pf-wide) .pf-stack { align-items: stretch; }
 .pf-side { display: flex; align-items: center; gap: 18px; text-align: left; }
 .pf-side > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .pf-side :is(.pf-nameline, .pf-under) { justify-content: flex-start; }

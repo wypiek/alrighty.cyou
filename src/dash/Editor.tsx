@@ -1,6 +1,6 @@
 "use client";
 
-import { Monitor, Plus, RotateCcw, Smartphone, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BADGE_ART, BadgeIcon, BADGES } from "@/components/badge-icon";
 import { BG_EFFECTS, BORDER_FX, CLICK_EFFECTS, CURSOR_EFFECTS, ENTER_ICONS, ENTRANCES, FONTS, JOINED, NAME_EFFECTS, newId, Link as LinkSchema, Widget as WidgetSchema, Track as TrackSchema, Project as ProjectSchema, Custom as CustomSchema, type LinkT, type WidgetT } from "@/lib/doc";
@@ -9,6 +9,7 @@ import { Name } from "@/profile/Name";
 import { Preview } from "@/profile/Preview";
 import { fontStack, rank } from "@/profile/ProfileView";
 import { Glyph, WIDGET_INFO } from "@/profile/Widgets";
+import { Keys } from "@/site/Keys";
 import { usePage } from "./context";
 import { useCropper } from "./Cropper";
 import { SECTIONS, type Section } from "./sections";
@@ -18,31 +19,22 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1).replace("-", " ");
 const opts = (list: readonly string[], names: Record<string, string> = {}) => list.map((v) => [v, names[v] ?? cap(v)] as const);
 
 export function Editor({ section }: { section: Section }) {
-  const { doc, info, dirty, saving, save, undo } = usePage();
+  const { doc, info } = usePage();
   const [phone, setPhone] = useState(false);
+  const [view, setView] = useState("edit");
   const [take, setTake] = useState(0);
   const Body = PANELS[section];
   return (
-    <div className="edit">
-      <div className="edit-form">
-        <h1 className="flared">{SECTIONS[section]}</h1>
-        <Body />
-      </div>
-      <div className="edit-view" data-phone={phone || undefined}>
+    <div className="edit" data-view={view}>
+      <div className="edit-swap"><Keys small quiet label="View" value={view} set={setView} options={[["edit", "Edit"], ["preview", "Preview"]]} /></div>
+      <div className="edit-form"><h1 className="sr-only">{SECTIONS[section]}</h1><Body /></div>
+      <aside className="edit-view" data-phone={phone || undefined} aria-label="Preview">
         <div className="edit-tools">
-          <div role="group" aria-label="Preview size">
-            <button className="icon-btn" aria-pressed={!phone} aria-label="Computer" onClick={() => setPhone(false)}><Monitor size={17} /></button>
-            <button className="icon-btn" aria-pressed={phone} aria-label="Phone" onClick={() => setPhone(true)}><Smartphone size={17} /></button>
-            <button className="icon-btn" aria-label="Play the entrance again" onClick={() => setTake((t) => t + 1)}><RotateCcw size={16} /></button>
-          </div>
-          <div className="edit-save" data-dirty={dirty || undefined}>
-            <span>{dirty ? "Not saved yet" : "All saved"}</span>
-            {dirty && <button className="btn" data-small onClick={undo}>Undo all</button>}
-            <button className="btn" data-small data-main disabled={!dirty || saving} onClick={() => void save()}>{saving ? "Saving" : "Save"}</button>
-          </div>
+          <Keys small quiet label="Preview size" value={phone ? "phone" : "wide"} set={(v) => setPhone(v === "phone")} options={[["wide", "Wide"], ["phone", "Phone"]]} />
+          <button className="btn" data-small onClick={() => setTake((t) => t + 1)}>Play again</button>
         </div>
-        <div className="edit-screen"><Preview key={take} doc={doc} info={info} /></div>
-      </div>
+        <div className="slab"><Preview key={take} doc={doc} info={info} /></div>
+      </aside>
     </div>
   );
 }
@@ -123,6 +115,8 @@ function Links() {
                 {open === l.id && (
                   <div className="card-more">
                     <Two><Text label="Label" value={l.label} set={(v) => put(l.id, { label: v })} hint={p.label} max={60} /><Color label="Colour" value={l.color} set={(v) => put(l.id, { color: v })} clear /></Two>
+                    <Text label="Small line under it" value={l.note} set={(v) => put(l.id, { note: v })} max={80} note="Only on buttons" />
+                    <Toggle label="Make it the bright one" note="Fills the button with your accent colour" on={l.bright} set={(v) => put(l.id, { bright: v })} />
                     <Toggle label="Show as a button" note="A full-width row with its label" on={l.button} set={(v) => put(l.id, { button: v })} />
                     <Toggle label="Copy instead of open" on={l.copy || !p.prefix} set={(v) => put(l.id, { copy: v })} />
                     <Toggle label="Glow" on={l.glow} set={(v) => put(l.id, { glow: v })} />
@@ -139,7 +133,7 @@ function Links() {
         <input className="in" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${PLATFORMS.length} sites`} aria-label="Search sites" />
         {!found.length && <p className="grp-note">No match. Use <button className="underline" onClick={() => add("custom")}>a custom link</button> and give it your own icon.</p>}
         {groups.map((g) => (
-          <div key={g} className="plats"><h3>{g}</h3>{found.filter((p) => p.group === g).map((p) => <button key={p.id} onClick={() => add(p.id)}><Glyph id={p.id} size={18} />{p.label}</button>)}</div>
+          <div key={g} className="plats"><h3>{g}</h3>{found.filter((p) => p.group === g).map((p) => <button key={p.id} className="btn" data-small onClick={() => add(p.id)}><Glyph id={p.id} size={18} />{p.label}</button>)}</div>
         ))}
       </Group>
     </>
@@ -176,7 +170,7 @@ function Widgets() {
         </Sortable>
       </Group>
       {doc.widgets.length < 12 && (
-        <Group title="Add a widget"><div className="plats">{Object.entries(WIDGET_INFO).map(([t, i]) => <button key={t} onClick={() => set("widgets", [...doc.widgets, WidgetSchema.parse({ id: newId(), type: t, value: t === "clock" ? zone : "" })])}>{i.icon && <Glyph id={i.icon} size={18} />}{i.label}</button>)}</div></Group>
+        <Group title="Add a widget"><div className="plats">{Object.entries(WIDGET_INFO).map(([t, i]) => <button key={t} className="btn" data-small onClick={() => set("widgets", [...doc.widgets, WidgetSchema.parse({ id: newId(), type: t, value: t === "clock" ? zone : "" })])}>{i.icon && <Glyph id={i.icon} size={18} />}{i.label}</button>)}</div></Group>
       )}
     </>
   );
@@ -295,7 +289,6 @@ function Layout() {
         <Range label="Picture size" value={l.avatarSize} min={48} max={200} step={2} unit=" px" set={(v) => put({ avatarSize: v })} />
         <Range label="Picture roundness" value={l.avatarRadius} max={50} unit="%" set={(v) => put({ avatarRadius: v })} />
         <Range label="Icon size" value={l.iconSize} min={16} max={48} unit=" px" set={(v) => put({ iconSize: v })} />
-        <Range label="Button roundness" value={l.buttonRadius} max={32} unit=" px" set={(v) => put({ buttonRadius: v })} />
         <Range label="Banner height" value={l.bannerHeight} min={80} max={320} step={5} unit=" px" set={(v) => put({ bannerHeight: v })} />
         <Range label="Banner roundness" value={l.bannerRadius} max={40} unit=" px" set={(v) => put({ bannerRadius: v })} />
       </Group>
@@ -370,7 +363,14 @@ function TypePanel() {
         <Two><Color label="Accent" value={c.accent} set={(v) => set("color", { accent: v })} /><Color label="Text" value={c.text} set={(v) => set("color", { text: v })} /></Two>
         <Two><Color label="Quiet text" value={c.muted} set={(v) => set("color", { muted: v })} /><Color label="Icons" value={c.icon} set={(v) => set("color", { icon: v })} /></Two>
         <Toggle label="Icons in one colour" note="Off, each icon uses its brand colour" on={c.mono} set={(v) => set("color", { mono: v })} />
-        <Toggle label="Fill boxes with the accent" note="Buttons, widgets and the player" on={c.swap} set={(v) => set("color", { swap: v })} />
+        {doc.layout.button === "flat" && <Toggle label="Fill boxes with the accent" note="Buttons, widgets and the player" on={c.swap} set={(v) => set("color", { swap: v })} />}
+      </Group>
+      <Group title="Buttons">
+        <Seg label="Style" value={doc.layout.button} set={(v) => set("layout", { button: v as never })} options={[["key", "Keys that press"], ["flat", "Flat"]]} />
+        {doc.layout.button === "key" && <><Two><Color label="Key" value={c.cap} set={(v) => set("color", { cap: v })} /><Color label="Lettering" value={c.capText} set={(v) => set("color", { capText: v })} /></Two>
+          <Color label="Plate underneath" value={c.plate} set={(v) => set("color", { plate: v })} />
+          <Two><Color label="Key, pointed at" value={c.hover} set={(v) => set("color", { hover: v })} /><Color label="Lettering, pointed at" value={c.hoverText} set={(v) => set("color", { hoverText: v })} /></Two></>}
+        <Range label="Roundness" value={doc.layout.buttonRadius} max={32} unit=" px" set={(v) => set("layout", { buttonRadius: v })} />
       </Group>
       <Group title="Glow">
         <Color label="Glow colour" value={doc.glow.color} set={(v) => set("glow", { color: v })} />
@@ -380,7 +380,7 @@ function TypePanel() {
         <Range label="Picture" value={doc.glow.avatar} unit="%" set={(v) => set("glow", { avatar: v })} />
       </Group>
       <Group title="Fonts">
-        <File label="Your own font" slot="font" value={f.custom} set={(v) => set("font", v ? { custom: v, family: "custom", nameFamily: "custom" } : { custom: "", ...(f.family === "custom" && { family: "commissioner" }), ...(f.nameFamily === "custom" && { nameFamily: "commissioner" }) })} note={f.custom ? "In use as Your own" : "TTF, OTF, WOFF or WOFF2, up to 5 MB"} />
+        <File label="Your own font" slot="font" value={f.custom} set={(v) => set("font", v ? { custom: v, family: "custom", nameFamily: "custom" } : { custom: "", ...(f.family === "custom" && { family: "rubik" }), ...(f.nameFamily === "custom" && { nameFamily: "rubik" }) })} note={f.custom ? "In use as Your own" : "TTF, OTF, WOFF or WOFF2, up to 5 MB"} />
         <Tiles label="Name" value={f.nameFamily} set={(v) => set("font", { nameFamily: v })} options={faces} render={face} />
         <Tiles label="Everything else" value={f.family} set={(v) => set("font", { family: v })} options={faces} render={face} />
         <Seg label="Name weight" value={f.weight} set={(v) => set("font", { weight: v as never })} options={[["regular", "Regular"], ["bold", "Bold"]]} />
@@ -398,7 +398,7 @@ function Effects() {
   return (
     <>
       <Group title="Name">
-        <Tiles label="Name effect" value={n.kind} set={(v) => set("nameFx", { kind: v as never })} options={opts(NAME_EFFECTS)} render={(v, l) => <><span className="fx-name"><Name text={sample} fx={{ ...n, kind: v as never }} /></span><small>{l}</small></>} />
+        <Tiles label="Name effect" value={n.kind} set={(v) => set("nameFx", { kind: v as never })} options={opts(NAME_EFFECTS)} render={(v, l) => <><span className="fx-name" style={{ background: doc.bg.color, color: doc.color.text }}><Name text={sample} fx={{ ...n, kind: v as never }} /></span><small>{l}</small></>} />
         {n.kind !== "none" && <Two><Color label="First colour" value={n.color} set={(v) => set("nameFx", { color: v })} /><Color label="Second colour" value={n.color2} set={(v) => set("nameFx", { color2: v })} /></Two>}
         <Toggle label="Show @handle under the name" on={n.at} set={(v) => set("nameFx", { at: v })} />
       </Group>
